@@ -4,9 +4,10 @@
  * Menggunakan TikTokLiveConnection modern dari tiktok-live-connector v2.
  */
 
-const { TikTokLiveConnection } = require('tiktok-live-connector');
+const { TikTokLiveConnection, SignConfig } = require('tiktok-live-connector');
 const { normalizeTikTokEvent } = require('../services/eventNormalizer');
 const queueManager = require('../services/queueManager');
+const rulesManager = require('../services/rulesManager');
 
 class TikTokConnector {
   constructor() {
@@ -18,7 +19,7 @@ class TikTokConnector {
     this.autoReconnect = true;
   }
 
-  async connect(username) {
+  async connect(username, apiKey) {
     const cleanUser = String(username || '').trim().replace(/^@/, '');
     if (!cleanUser) {
       throw new Error('Username TikTok tidak boleh kosong.');
@@ -36,9 +37,17 @@ class TikTokConnector {
     this.autoReconnect = true;
 
     try {
+      // Ambil API Key EulerStream jika disediakan (dari parameter, config, atau env)
+      const signKey = (apiKey || rulesManager.getConfig().apiKeys?.eulerStream || process.env.SIGN_API_KEY || '').trim();
+      if (signKey) {
+        SignConfig.apiKey = signKey;
+        SignConfig.cachedInstance = undefined;
+      }
+
       this.connection = new TikTokLiveConnection(cleanUser, {
         processInitialData: false,
-        enableExtendedGiftInfo: false // Default false agar tidak membutuhkan API key berbayar
+        enableExtendedGiftInfo: false,
+        signApiKey: signKey || undefined
       });
 
       this.setupListeners();
@@ -58,7 +67,9 @@ class TikTokConnector {
       queueManager.setTikTokStatus(false, cleanUser, 0);
 
       let msg = err.message || 'Gagal terhubung ke TikTok LIVE.';
-      if (msg.includes('Failed to retrieve Room ID') || msg.includes("isn't online")) {
+      if (msg.includes('401') || msg.includes('Anonymous access') || msg.includes('fetchSignedWebSocketFromEulerRoute') || msg.includes('eulerstream')) {
+        msg = `IP jaringan Anda dibatasi oleh sign server. Dapatkan API Key gratis di https://www.eulerstream.com lalu masukkan di kolom EulerStream API Key (Pengaturan).`;
+      } else if (msg.includes('Failed to retrieve Room ID') || msg.includes("isn't online") || msg.includes('UserOfflineError')) {
         msg = `Streamer @${cleanUser} sedang offline atau belum memulai siaran live.`;
       }
       console.error(`[TikTok] Gagal terhubung ke @${cleanUser}:`, msg);

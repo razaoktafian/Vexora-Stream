@@ -29,19 +29,44 @@ if (!gotTheLock) {
     console.warn('[Main] Gagal inisialisasi userDataPath:', err.message);
   }
 
-  // Jalankan server backend Vexora Stream
+  // Jalankan server backend Vexora Stream di localhost PC masing-masing
+  const http = require('http');
   const { PORT } = require('./server/index.js');
-  const serverUrl = `http://localhost:${PORT || 3333}`;
-  const dockUrl = `${serverUrl}/dock.html`;
-  const overlayUrl = `${serverUrl}/overlay.html`;
+  const activePort = PORT || 3333;
+  const serverUrl = `http://localhost:${activePort}`;
+  const dockUrl = `${serverUrl}/dock`;
+  const overlayUrl = `${serverUrl}/overlay/all-in-one`;
 
-  function createMainWindow() {
+  function waitForLocalServer(retries = 30) {
+    return new Promise((resolve) => {
+      const check = (left) => {
+        const req = http.get(`http://127.0.0.1:${activePort}/api/ping`, (res) => {
+          res.resume();
+          if (res.statusCode === 200) resolve(true);
+          else if (left > 0) setTimeout(() => check(left - 1), 150);
+          else resolve(false);
+        });
+        req.on('error', () => {
+          if (left > 0) setTimeout(() => check(left - 1), 150);
+          else resolve(false);
+        });
+        req.setTimeout(500, () => {
+          req.destroy();
+        });
+      };
+      check(retries);
+    });
+  }
+
+  async function createMainWindow() {
+    const iconPath = path.join(__dirname, 'assets', 'icon.ico');
     mainWindow = new BrowserWindow({
       width: 1320,
       height: 860,
       minWidth: 960,
       minHeight: 650,
-      title: 'Vexora Stream — Unified Live Suite (TikTok + YouTube)',
+      title: 'Vexora Stream — Unified Live Suite (TikTok + YouTube + Twitch)',
+      icon: fs.existsSync(iconPath) ? iconPath : undefined,
       backgroundColor: '#0a0d14',
       show: false,
       webPreferences: {
@@ -50,7 +75,8 @@ if (!gotTheLock) {
       }
     });
 
-    // Muat Studio Dashboard
+    // Pastikan server localhost siap sebelum memuat UI
+    await waitForLocalServer();
     mainWindow.loadURL(serverUrl);
 
     mainWindow.once('ready-to-show', () => {
@@ -163,7 +189,7 @@ if (!gotTheLock) {
               dialog.showMessageBox(mainWindow, {
                 type: 'info',
                 title: 'Tentang Vexora Stream',
-                message: 'Vexora Stream v1.0.0\nUnified Streaming Suite untuk TikTok LIVE + YouTube Live simultan.\n\n© 2026 Vexora Studios.'
+                message: 'Vexora Stream v1.0.0\nUnified Streaming Suite untuk TikTok LIVE + YouTube Live + Twitch Live simultan (Localhost PC).\n\n© 2026 Vexora Studios.'
               });
             }
           }

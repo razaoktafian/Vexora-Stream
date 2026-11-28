@@ -147,6 +147,11 @@ class RulesManager {
         goal_bar: { status: true, selectedTheme: 'cyber-purple', scale: 100, animation: 'spring-island' },
         viewer_hud: { status: true, selectedTheme: 'dynamic-island', scale: 100, animation: 'floating-glass' },
         gift_rank: { status: false, selectedTheme: 'royal-gold', scale: 100, animation: 'elastic-bounce' }
+      },
+
+      // 7. API Keys Integrasi (misal EulerStream untuk TikTok Live signing)
+      apiKeys: {
+        eulerStream: process.env.SIGN_API_KEY || ''
       }
     };
 

@@ -12,6 +12,7 @@ const fs = require('fs');
 
 const tiktokConnector = require('./connectors/tiktokConnector');
 const youtubeConnector = require('./connectors/youtubeConnector');
+const twitchConnector = require('./connectors/twitchConnector');
 const queueManager = require('./services/queueManager');
 const rulesManager = require('./services/rulesManager');
 const { generateEventId } = require('./services/eventNormalizer');
@@ -124,6 +125,7 @@ app.post('/api/engine/toggle', async (req, res) => {
   if (!nextActive) {
     try { await tiktokConnector.disconnect(); } catch (_) {}
     try { await youtubeConnector.disconnect(); } catch (_) {}
+    try { await twitchConnector.disconnect(); } catch (_) {}
   }
 
   const updated = rulesManager.updateConfig({ engineActive: nextActive });
@@ -224,13 +226,22 @@ app.get('/api/status', (req, res) => {
  * Hubungkan ke TikTok LIVE
  */
 app.post('/api/connect/tiktok', async (req, res) => {
-  const { username } = req.body;
+  const { username, apiKey } = req.body;
   if (!username) {
     return res.status(400).json({ ok: false, message: 'Username TikTok wajib diisi.' });
   }
 
+  if (typeof apiKey === 'string') {
+    rulesManager.updateConfig({
+      apiKeys: {
+        ...(rulesManager.getConfig().apiKeys || {}),
+        eulerStream: apiKey.trim()
+      }
+    });
+  }
+
   try {
-    const result = await tiktokConnector.connect(username);
+    const result = await tiktokConnector.connect(username, apiKey);
     res.json({ ok: true, result });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message || 'Gagal terhubung ke TikTok LIVE.' });
@@ -273,6 +284,35 @@ app.post('/api/disconnect/youtube', async (req, res) => {
   try {
     await youtubeConnector.disconnect();
     res.json({ ok: true, message: 'Koneksi YouTube dihentikan.' });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+/**
+ * Hubungkan ke Twitch Live Chat
+ */
+app.post('/api/connect/twitch', async (req, res) => {
+  const { channel } = req.body;
+  if (!channel) {
+    return res.status(400).json({ ok: false, message: 'Username / URL Channel Twitch wajib diisi.' });
+  }
+
+  try {
+    const result = await twitchConnector.connect(channel);
+    res.json({ ok: true, result });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message || 'Gagal terhubung ke Twitch Live Chat.' });
+  }
+});
+
+/**
+ * Putuskan koneksi Twitch Live Chat
+ */
+app.post('/api/disconnect/twitch', async (req, res) => {
+  try {
+    await twitchConnector.disconnect();
+    res.json({ ok: true, message: 'Koneksi Twitch dihentikan.' });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
   }
@@ -540,11 +580,46 @@ app.post('/api/simulate', (req, res) => {
         timestamp
       };
     }
+  } else if (platform === 'twitch') {
+    simulatedEvent = {
+      id: generateEventId('twitch', 'chat'),
+      platform: 'twitch',
+      type: 'chat',
+      user: {
+        id: 'sim_tw_1',
+        username: custom.username || 'kevin_twitch',
+        nickname: custom.nickname || 'KevinTwitchID',
+        avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=KevinTwitchID&backgroundColor=9146ff',
+        badges: ['subscriber']
+      },
+      content: {
+        text: custom.text || 'PogChamp! Akhirnya Twitch Chat masuk ke Vexora Stream juga! 💜🔥'
+      },
+      timestamp
+    };
   }
 
   if (simulatedEvent) {
     if (custom) simulatedEvent.custom = custom;
-    queueManager.addEvent(simulatedEvent);
+
+    if (custom && custom.targetWidget) {
+      const tw = custom.targetWidget;
+      if (tw === 'goal_bar') {
+        rulesManager.trackEventForGoals(simulatedEvent);
+        io.emit('goals_update', rulesManager.getConfig().goals);
+      } else if (tw === 'gift_rank') {
+        rulesManager.trackLeaderboard(simulatedEvent);
+        io.emit('leaderboard_update', rulesManager.getLeaderboard());
+      } else if (tw === 'viewer_hud') {
+        queueManager.stats.tiktokTotalVisits = (queueManager.stats.tiktokTotalVisits || 0) + 1;
+        io.emit('stats_update', queueManager.getStats());
+      }
+      // Emit hanya ke stream_event dengan targetWidget agar tidak memicu widget lain
+      io.emit('stream_event', simulatedEvent);
+    } else {
+      queueManager.addEvent(simulatedEvent);
+    }
+
     return res.json({ ok: true, event: simulatedEvent });
   }
 

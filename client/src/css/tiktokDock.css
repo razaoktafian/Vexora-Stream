@@ -275,6 +275,14 @@ body {
   color: #e2e8f0;
 }
 
+.metric-pill-tw {
+  background: rgba(145, 70, 255, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  padding: 2px 7px;
+  border-radius: 10px;
+  color: #e2e8f0;
+}
+
 /* =========================================
    4. GOAL / TARGET CARD (Image 1 Mascot Card)
 ========================================= */
@@ -314,6 +322,43 @@ body {
   background: rgba(255, 255, 255, 0.08);
   padding: 2px 7px;
   border-radius: 6px;
+}
+
+.goal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.goal-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.goal-reset-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+}
+
+.goal-reset-btn:active {
+  transform: scale(0.95);
+}
+
+.goal-reset-btn.reset-success {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
 }
 
 .goal-mascot-row {
@@ -629,6 +674,10 @@ body {
 .plat-mini-yt {
   background: rgba(255, 0, 51, 0.2);
   color: #ff4d4d;
+}
+.plat-mini-tw {
+  background: rgba(145, 70, 255, 0.25);
+  color: #c084fc;
 }
 
 .tk-username {

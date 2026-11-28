@@ -13,10 +13,14 @@ class QueueManager {
     this.stats = {
       tiktokConnected: false,
       youtubeConnected: false,
+      twitchConnected: false,
       tiktokUsername: '',
       youtubeTarget: '',
+      twitchChannel: '',
       tiktokViewers: 0,
+      tiktokTotalVisits: 0,
       youtubeViewers: 0,
+      twitchViewers: 0,
       totalLikes: 0,
       totalGifts: 0,
       totalChats: 0,
@@ -42,6 +46,9 @@ class QueueManager {
       this.stats.totalGifts += 1;
     } else if (event.type === 'like') {
       this.stats.totalLikes += (event.content?.likeCount || 1);
+    } else if (event.type === 'member' && event.platform === 'tiktok') {
+      this.stats.tiktokTotalVisits += 1;
+      this.notifySubscribers('stats', this.getStats());
     }
 
     // Beritahukan subscriber
@@ -51,7 +58,12 @@ class QueueManager {
   setTikTokStatus(connected, username = '', viewers = 0) {
     this.stats.tiktokConnected = connected;
     if (username) this.stats.tiktokUsername = username;
-    if (viewers !== undefined) this.stats.tiktokViewers = viewers;
+    if (viewers !== undefined) {
+      this.stats.tiktokViewers = viewers;
+      if (connected && this.stats.tiktokTotalVisits === 0 && viewers > 0) {
+        this.stats.tiktokTotalVisits = viewers;
+      }
+    }
     this.notifySubscribers('stats', this.getStats());
   }
 
@@ -59,6 +71,13 @@ class QueueManager {
     this.stats.youtubeConnected = connected;
     if (target) this.stats.youtubeTarget = target;
     if (viewers !== undefined) this.stats.youtubeViewers = viewers;
+    this.notifySubscribers('stats', this.getStats());
+  }
+
+  setTwitchStatus(connected, channel = '', viewers = 0) {
+    this.stats.twitchConnected = connected;
+    if (channel) this.stats.twitchChannel = channel;
+    if (viewers !== undefined) this.stats.twitchViewers = viewers;
     this.notifySubscribers('stats', this.getStats());
   }
 
@@ -124,6 +143,7 @@ class QueueManager {
     this.stats.totalChats = 0;
     this.stats.totalGifts = 0;
     this.stats.totalLikes = 0;
+    this.stats.tiktokTotalVisits = 0;
     this.notifySubscribers('stats', this.getStats());
   }
 

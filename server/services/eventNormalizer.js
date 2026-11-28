@@ -323,9 +323,120 @@ function normalizeYouTubeEvent(type, rawData) {
   }
 }
 
+/**
+ * Normalisasi event dari Twitch IRC WebSocket (Chat, Bits/Cheer, Sub, Raid)
+ */
+function normalizeTwitchEvent(type, rawData) {
+  if (!rawData) return null;
+  const timestamp = Date.now();
+  const tags = rawData.tags || {};
+  const username = rawData.username || tags.login || 'twitch_viewer';
+  const nickname = tags['display-name'] || username;
+  const twitchAvatar = `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(nickname)}&backgroundColor=9146ff`;
+
+  const badges = [];
+  const badgeStr = String(tags.badges || '');
+  if (badgeStr.includes('broadcaster')) badges.push('owner');
+  if (badgeStr.includes('moderator') || tags.mod === '1') badges.push('moderator');
+  if (badgeStr.includes('vip')) badges.push('verified');
+  if (badgeStr.includes('subscriber') || tags.subscriber === '1') badges.push('subscriber');
+
+  if (type === 'chat') {
+    const bits = Number(tags.bits) || 0;
+    if (bits > 0) {
+      return {
+        id: tags.id || generateEventId('twitch', 'gift'),
+        platform: 'twitch',
+        type: 'gift',
+        user: {
+          id: tags['user-id'] || username,
+          username,
+          nickname,
+          avatar: twitchAvatar,
+          badges: [...badges, 'gifter']
+        },
+        content: {
+          text: rawData.text || `Cheer ${bits} Bits!`,
+          gift: {
+            name: 'Twitch Bits',
+            count: bits,
+            diamonds: Math.max(1, Math.round(bits / 10)),
+            icon: 'https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f48e.png'
+          }
+        },
+        timestamp
+      };
+    }
+
+    return {
+      id: tags.id || generateEventId('twitch', 'chat'),
+      platform: 'twitch',
+      type: 'chat',
+      user: {
+        id: tags['user-id'] || username,
+        username,
+        nickname,
+        avatar: twitchAvatar,
+        badges
+      },
+      content: {
+        text: rawData.text || ''
+      },
+      timestamp
+    };
+  }
+
+  if (type === 'usernotice') {
+    const msgId = String(tags['msg-id'] || '');
+    const sysMsg = tags['system-msg'] || '';
+
+    if (msgId === 'raid') {
+      const raidCount = Number(tags['msg-param-viewerCount']) || 1;
+      return {
+        id: tags.id || generateEventId('twitch', 'share'),
+        platform: 'twitch',
+        type: 'share',
+        user: {
+          id: tags['user-id'] || username,
+          username,
+          nickname,
+          avatar: twitchAvatar,
+          badges
+        },
+        content: {
+          text: sysMsg || `🚀 Raid dari ${nickname} membawa ${raidCount} penonton!`
+        },
+        timestamp
+      };
+    }
+
+    if (['sub', 'resub', 'subgift', 'anonsubgift', 'submysterygift'].includes(msgId)) {
+      return {
+        id: tags.id || generateEventId('twitch', 'follow'),
+        platform: 'twitch',
+        type: 'follow',
+        user: {
+          id: tags['user-id'] || username,
+          username,
+          nickname,
+          avatar: twitchAvatar,
+          badges: [...badges, 'subscriber']
+        },
+        content: {
+          text: rawData.text ? `${sysMsg} — "${rawData.text}"` : (sysMsg || `${nickname} berlangganan (Subscribe) di Twitch!`)
+        },
+        timestamp
+      };
+    }
+  }
+
+  return null;
+}
+
 module.exports = {
   normalizeTikTokEvent,
   normalizeYouTubeEvent,
+  normalizeTwitchEvent,
   generateEventId,
   parseTikTokUser,
   parseTikTokBadges

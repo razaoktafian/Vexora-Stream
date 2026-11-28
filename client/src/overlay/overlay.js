@@ -22,7 +22,9 @@
   // Dual Viewer Counter
   const viewerHudContainer = document.getElementById('viewerHudContainer');
   const hudTkViewers = document.getElementById('hudTkViewers');
+  const hudTkTotalVisits = document.getElementById('hudTkTotalVisits');
   const hudYtViewers = document.getElementById('hudYtViewers');
+  const hudTwViewers = document.getElementById('hudTwViewers');
 
   // Leaderboard HUD
   const leaderboardOverlayContainer = document.getElementById('leaderboardOverlayContainer');
@@ -68,8 +70,8 @@
   let activeWidget = (urlParams.get('widget') || pathWidget || 'all').toLowerCase();
   if (activeWidget === 'all-in-one') activeWidget = 'all';
 
-  const VALID_THEMES = ['dynamic-island', 'cyber-purple', 'frosted-glass', 'arcade-8bit', 'royal-gold'];
-  const VALID_ANIMS = ['spring-island', 'elastic-bounce', 'cyber-slide', 'neon-glitch', 'floating-glass'];
+  const VALID_THEMES = ['dynamic-island', 'cyber-purple', 'frosted-glass', 'arcade-8bit', 'royal-gold', 'popup-card', 'viewer-visits'];
+  const VALID_ANIMS = ['spring-island', 'elastic-bounce', 'cyber-slide', 'neon-glitch', 'floating-glass', 'popup-bounce'];
   const VALID_CHAT_STYLES = ['bubble', 'cyber', 'neon', 'editorial', 'bounce'];
   const VALID_GIFT_STYLES = ['cyber', 'golden', 'aurora', 'arcade', 'glass'];
 
@@ -202,6 +204,18 @@
     if (!stats) return;
     if (hudTkViewers) hudTkViewers.textContent = (Number(stats.tiktokViewers) || 0).toLocaleString();
     if (hudYtViewers) hudYtViewers.textContent = (Number(stats.youtubeViewers) || 0).toLocaleString();
+    if (hudTwViewers) hudTwViewers.textContent = (Number(stats.twitchViewers) || 0).toLocaleString();
+    if (hudTkTotalVisits) {
+      const nextVisits = Number(stats.tiktokTotalVisits) || 0;
+      const prevVisits = Number(hudTkTotalVisits.dataset.val || 0);
+      hudTkTotalVisits.textContent = nextVisits.toLocaleString();
+      hudTkTotalVisits.dataset.val = String(nextVisits);
+      if (nextVisits > prevVisits) {
+        hudTkTotalVisits.classList.remove('visit-bump');
+        void hudTkTotalVisits.offsetWidth;
+        hudTkTotalVisits.classList.add('visit-bump');
+      }
+    }
   });
 
   socket.on('config_update', (config) => {
@@ -235,11 +249,44 @@
   socket.on('stream_event', (event) => {
     if (!event) return;
 
+    const targetWidget = event.custom?.targetWidget;
+    const myWidgetId = WIDGET_ID_MAP[activeWidget];
+
+    // Jika event Test ditujukan untuk widget spesifik, abaikan di overlay widget lain
+    if (targetWidget && activeWidget !== 'all' && myWidgetId !== targetWidget) {
+      return;
+    }
+
+    // Jika event Test dari Studio membawa tema/animasi khusus, terapkan langsung agar bisa ditest di OBS
+    if (event.custom && (event.custom.theme || event.custom.anim || event.custom.scale)) {
+      const nextTheme = event.custom.theme || activeTheme;
+      const nextAnim = event.custom.anim || activeAnim;
+      const nextScale = event.custom.scale || activeScale;
+      applyVisualCustomization(nextTheme, nextAnim, nextScale);
+    }
+
+    // Jika ini Test Terisolasi untuk widget tertentu, jalankan HANYA widget tersebut
+    if (targetWidget) {
+      if (targetWidget === 'chat_box' || targetWidget === 'dock_chat') {
+        enqueueHudChat(event);
+        playChime('chat');
+      } else if (targetWidget === 'gift_alert') {
+        triggerStandardAlert(event);
+        playChime('gift');
+      } else if (targetWidget === 'follow_alert') {
+        triggerFollowAlert(event);
+        playChime('gift');
+      } else if (targetWidget === 'like_float') {
+        spawnFloatingLikes(event.content?.likeCount || 15);
+      }
+      return;
+    }
+
     if (event.type === 'chat' || event.type === 'member' || event.type === 'share' || event.type === 'host') {
-      appendHudChat(event);
+      enqueueHudChat(event);
       playChime('chat');
     } else if (event.type === 'follow') {
-      appendHudChat(event);
+      enqueueHudChat(event);
       if (activeWidget === 'follow' || activeWidget === 'all') {
         triggerFollowAlert(event);
         playChime('gift');
@@ -247,7 +294,7 @@
     } else if (event.type === 'like') {
       spawnFloatingLikes(event.content?.likeCount || 5);
     } else if (event.type === 'gift' || event.type === 'superchat') {
-      appendHudChat(event);
+      enqueueHudChat(event);
       if (!event.hasRule && (activeWidget === 'gifts' || activeWidget === 'alerts' || activeWidget === 'all')) {
         triggerStandardAlert(event);
         playChime('gift');
@@ -361,21 +408,63 @@
     if (spotlightText) spotlightText.textContent = event.content?.text || '';
 
     if (spotlightPlatBadge) {
-      spotlightPlatBadge.textContent = isHost ? 'HOST' : isTK ? 'TikTok' : 'YouTube';
-      spotlightPlatBadge.style.color = isHost ? '#818cf8' : isTK ? '#00f2fe' : '#ff4d6d';
+      const isTW = event.platform === 'twitch';
+      spotlightPlatBadge.textContent = isHost ? 'HOST' : isTK ? 'TikTok' : isTW ? 'Twitch' : 'YouTube';
+      spotlightPlatBadge.style.color = isHost ? '#818cf8' : isTK ? '#00f2fe' : isTW ? '#c084fc' : '#ff4d6d';
     }
 
     spotlightContainer.classList.add('active');
   }
 
-  function appendHudChat(event) {
-    if (!chatHudStack) return;
+  // Chat Queue System agar chat pop-up masuk 1 per 1 secara berurutan dan tidak menimpa/menumpuk
+  const hudChatQueue = [];
+  let isHudChatProcessing = false;
+
+  function enqueueHudChat(event) {
+    hudChatQueue.push(event);
+    if (!isHudChatProcessing) {
+      processHudChatQueue();
+    }
+  }
+
+  function processHudChatQueue() {
+    if (hudChatQueue.length === 0) {
+      isHudChatProcessing = false;
+      return;
+    }
+    isHudChatProcessing = true;
+    const nextEvent = hudChatQueue.shift();
+    const isPopupMode = document.body.classList.contains('theme-popup-card');
+
+    if (isPopupMode) {
+      // Mode Dynamic Pop-Up: tampil 1 per 1 secara bergantian tanpa menumpuk ke atas
+      const displayDuration = hudChatQueue.length > 0 ? 2200 : 3800;
+      appendHudChat(nextEvent, true, displayDuration, () => {
+        processHudChatQueue();
+      });
+    } else {
+      appendHudChat(nextEvent, false);
+      // Stagger delay agar setiap pesan masuk 1 per 1 dengan animasi (280ms)
+      const staggerDelay = hudChatQueue.length > 4 ? 160 : 280;
+      setTimeout(processHudChatQueue, staggerDelay);
+    }
+  }
+
+  function appendHudChat(event, isSinglePopup = false, popupDurationMs = 3800, onPopupDone = null) {
+    if (!chatHudStack) {
+      if (onPopupDone) onPopupDone();
+      return;
+    }
 
     if (event.type === 'chat' && event.custom) {
       const candidateStyle = event.custom.chatAnim || event.custom.style;
       if (candidateStyle && VALID_CHAT_STYLES.includes(candidateStyle)) {
         applyChatStyleClass(candidateStyle);
       }
+    }
+
+    if (isSinglePopup) {
+      chatHudStack.innerHTML = '';
     }
 
     const isTK = event.platform === 'tiktok';
@@ -412,8 +501,9 @@
       bodyHtml = `<span class="hud-text">${escapeHtml(event.content?.text || '')}</span>`;
     }
 
-    const platBadgeLabel = isHost ? 'HOST' : isTK ? 'TK' : 'YT';
-    const platBadgeClass = isHost ? 'hud-badge-tk' : isTK ? 'hud-badge-tk' : 'hud-badge-yt';
+    const isTW = event.platform === 'twitch';
+    const platBadgeLabel = isHost ? 'HOST' : isTK ? 'TK' : isTW ? 'TW' : 'YT';
+    const platBadgeClass = isHost ? 'hud-badge-tk' : isTK ? 'hud-badge-tk' : isTW ? 'hud-badge-tw' : 'hud-badge-yt';
 
     item.innerHTML = `
       <img class="hud-avatar" src="${escapeHtml(event.user?.avatar || '')}" alt="" onerror="this.src='https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f464.png'">
@@ -428,17 +518,20 @@
 
     chatHudStack.appendChild(item);
 
-    while (chatHudStack.children.length > 6) {
-      chatHudStack.removeChild(chatHudStack.firstChild);
+    if (!isSinglePopup) {
+      while (chatHudStack.children.length > 6) {
+        chatHudStack.removeChild(chatHudStack.firstChild);
+      }
     }
 
+    const fadeDelay = isSinglePopup ? popupDurationMs : 18000;
     setTimeout(() => {
-      item.style.opacity = '0';
-      item.style.transform = 'translateY(-10px)';
+      item.classList.add('hud-item-exiting');
       setTimeout(() => {
         if (item.parentNode) item.parentNode.removeChild(item);
-      }, 500);
-    }, 18000);
+        if (onPopupDone) onPopupDone();
+      }, 360);
+    }, fadeDelay);
   }
 
   // Queue System untuk Alert

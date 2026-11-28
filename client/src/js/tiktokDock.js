@@ -151,6 +151,7 @@
   // Metrics Elements
   const metricTkViewers = document.getElementById('metricTkViewers');
   const metricYtViewers = document.getElementById('metricYtViewers');
+  const metricTwViewers = document.getElementById('metricTwViewers');
   const metricViewers = document.getElementById('metricViewers');
   const metricTotalViews = document.getElementById('metricTotalViews');
   const metricGifts = document.getElementById('metricGifts');
@@ -164,12 +165,15 @@
   const tkConnectBtn = document.getElementById('tkConnectBtn');
   const ytInput = document.getElementById('ytInput');
   const ytConnectBtn = document.getElementById('ytConnectBtn');
+  const twInput = document.getElementById('twInput');
+  const twConnectBtn = document.getElementById('twConnectBtn');
 
   // Goal Elements
   const goalTitleEl = document.getElementById('goalTitle');
   const goalCountEl = document.getElementById('goalCount');
   const goalProgressBar = document.getElementById('goalProgressBar');
   const goalDiamondsEl = document.getElementById('goalDiamonds');
+  const resetFollowerGoalBtn = document.getElementById('resetFollowerGoalBtn');
 
   // Mini Gift Track Elements
   const countRose = document.getElementById('countRose');
@@ -188,6 +192,8 @@
   const testTtsBtn = document.getElementById('testTtsBtn');
   const soundToggle = document.getElementById('soundToggle');
   const clearFeedBtn = document.getElementById('clearFeedBtn');
+  const eulerApiKeyInput = document.getElementById('eulerApiKeyInput');
+  const saveEulerKeyBtn = document.getElementById('saveEulerKeyBtn');
 
   // Bottom Input
   const commentInput = document.getElementById('commentInput');
@@ -245,12 +251,54 @@
   socket.on('config_update', (config) => {
     state.config = config;
     renderGoal();
+    if (eulerApiKeyInput && config?.apiKeys?.eulerStream && !eulerApiKeyInput.value) {
+      eulerApiKeyInput.value = config.apiKeys.eulerStream;
+      localStorage.setItem('vexora_euler_api_key', config.apiKeys.eulerStream);
+    }
   });
 
   socket.on('goals_update', (goals) => {
-    if (state.config) state.config.goals = goals;
+    if (!state.config) state.config = {};
+    state.config.goals = goals;
     renderGoal();
+    renderStats();
   });
+
+  if (resetFollowerGoalBtn) {
+    resetFollowerGoalBtn.addEventListener('click', async () => {
+      try {
+        resetFollowerGoalBtn.disabled = true;
+        const res = await fetch('/api/goals/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'followerGoal', current: 0 })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          if (!state.config) state.config = {};
+          if (!state.config.goals) state.config.goals = {};
+          if (state.config.goals.followerGoal) {
+            state.config.goals.followerGoal.current = 0;
+          } else if (data.goal) {
+            state.config.goals.followerGoal = data.goal;
+          }
+          renderGoal();
+          renderStats();
+          resetFollowerGoalBtn.classList.add('reset-success');
+          const labelSpan = resetFollowerGoalBtn.querySelector('span');
+          if (labelSpan) labelSpan.textContent = '0!';
+          setTimeout(() => {
+            resetFollowerGoalBtn.classList.remove('reset-success');
+            if (labelSpan) labelSpan.textContent = 'Reset';
+          }, 1200);
+        }
+      } catch (err) {
+        console.error('[Goal Reset Error]', err);
+      } finally {
+        resetFollowerGoalBtn.disabled = false;
+      }
+    });
+  }
 
   socket.on('stream_event', (event) => {
     state.events.push(event);
@@ -259,7 +307,6 @@
     // Gift Handling
     if (event.type === 'gift' || event.type === 'superchat') {
       trackGiftCounters(event);
-      addRecentGiftAlert(event);
     }
 
     renderSingleChat(event);
@@ -304,7 +351,9 @@
 
   // Render Stats & Connection Buttons
   function renderStats() {
-    const isConnected = Boolean(state.stats.tiktokConnected || state.stats.youtubeConnected);
+    const isConnected = Boolean(
+      state.stats.tiktokConnected || state.stats.youtubeConnected || state.stats.twitchConnected
+    );
 
     // Toggle Badge LIVE & Timer: Muncul HANYA saat live streaming sudah terhubung
     if (liveBadgeGroup) {
@@ -316,10 +365,12 @@
 
     const tkViewers = Number(state.stats.tiktokViewers || 0);
     const ytViewers = Number(state.stats.youtubeViewers || 0);
-    const totalViewers = tkViewers + ytViewers;
+    const twViewers = Number(state.stats.twitchViewers || 0);
+    const totalViewers = tkViewers + ytViewers + twViewers;
 
     if (metricTkViewers) metricTkViewers.textContent = formatNumber(tkViewers);
     if (metricYtViewers) metricYtViewers.textContent = formatNumber(ytViewers);
+    if (metricTwViewers) metricTwViewers.textContent = formatNumber(twViewers);
     if (metricViewers) metricViewers.textContent = formatNumber(totalViewers);
 
     // Total Views (jika element terpisah ada)
@@ -355,6 +406,17 @@
       } else {
         ytConnectBtn.textContent = 'Hubungkan';
         ytConnectBtn.classList.remove('connected');
+      }
+    }
+
+    // Twitch Button
+    if (twConnectBtn) {
+      if (state.stats.twitchConnected) {
+        twConnectBtn.textContent = 'Disconnect';
+        twConnectBtn.classList.add('connected');
+      } else {
+        twConnectBtn.textContent = 'Hubungkan';
+        twConnectBtn.classList.remove('connected');
       }
     }
   }
@@ -525,9 +587,12 @@
       badgesHtml += `<span class="tk-rank-badge">📛 No. 2</span>`;
     }
 
+    const isTW = event.platform === 'twitch';
     const platMiniBadge = isTK
       ? `<span class="plat-mini-badge plat-mini-tk">TK</span>`
-      : `<span class="plat-mini-badge plat-mini-yt">YT</span>`;
+      : isTW
+        ? `<span class="plat-mini-badge plat-mini-tw">TW</span>`
+        : `<span class="plat-mini-badge plat-mini-yt">YT</span>`;
 
     let msgContent = escapeHtml(event.content?.text || '');
     if (event.type === 'gift') {
@@ -629,15 +694,23 @@
         return;
       }
       showToast(`Menghubungkan ke TikTok @${username}...`);
+      const apiKey = (eulerApiKeyInput?.value || localStorage.getItem('vexora_euler_api_key') || '').trim();
       try {
         const res = await fetch(BACKEND_URL + '/api/connect/tiktok', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username })
+          body: JSON.stringify({ username, apiKey: apiKey || undefined })
         });
         const data = await res.json();
-        if (data.ok) showToast(`Terhubung ke TikTok @${username}!`);
-        else showToast(`Gagal: ${data.message}`);
+        if (data.ok) {
+          showToast(`Terhubung ke TikTok @${username}!`);
+        } else {
+          showToast(`Gagal: ${data.message}`);
+          if (data.message && (data.message.includes('EulerStream') || data.message.includes('401') || data.message.includes('sign server'))) {
+            if (settingsDrawer) settingsDrawer.classList.add('open');
+            if (eulerApiKeyInput) eulerApiKeyInput.focus();
+          }
+        }
       } catch (e) {
         showToast('Gagal menghubungkan ke TikTok.');
       }
@@ -670,6 +743,35 @@
         else showToast(`Gagal: ${data.message}`);
       } catch (e) {
         showToast('Gagal menghubungkan ke YouTube.');
+      }
+    }
+  }
+
+  async function toggleTwitch() {
+    if (state.stats.twitchConnected) {
+      try {
+        await fetch(BACKEND_URL + '/api/disconnect/twitch', { method: 'POST' });
+        showToast('Koneksi Twitch diputus.');
+      } catch (_) { }
+    } else {
+      const channel = twInput ? twInput.value.trim() : '';
+      if (!channel) {
+        showToast('Ketik nama channel / URL Twitch terlebih dahulu.');
+        if (twInput) twInput.focus();
+        return;
+      }
+      showToast(`Menghubungkan ke Twitch #${channel}...`);
+      try {
+        const res = await fetch(BACKEND_URL + '/api/connect/twitch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channel })
+        });
+        const data = await res.json();
+        if (data.ok) showToast(`Terhubung ke Twitch #${data.result?.channel || channel}!`);
+        else showToast(`Gagal: ${data.message}`);
+      } catch (e) {
+        showToast('Gagal menghubungkan ke Twitch.');
       }
     }
   }
@@ -716,6 +818,7 @@
     // Connect Buttons
     if (tkConnectBtn) tkConnectBtn.addEventListener('click', toggleTikTok);
     if (ytConnectBtn) ytConnectBtn.addEventListener('click', toggleYouTube);
+    if (twConnectBtn) twConnectBtn.addEventListener('click', toggleTwitch);
 
     if (tkUsernameInput) {
       tkUsernameInput.addEventListener('keydown', (e) => {
@@ -725,6 +828,11 @@
     if (ytInput) {
       ytInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') toggleYouTube();
+      });
+    }
+    if (twInput) {
+      twInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') toggleTwitch();
       });
     }
 
@@ -795,6 +903,29 @@
         state.events = [];
         renderAllChats();
         showToast('Feed chat dikosongkan.');
+      });
+    }
+
+    // EulerStream API Key Handler
+    if (eulerApiKeyInput) {
+      const savedKey = localStorage.getItem('vexora_euler_api_key') || '';
+      if (savedKey) eulerApiKeyInput.value = savedKey;
+    }
+
+    if (saveEulerKeyBtn && eulerApiKeyInput) {
+      saveEulerKeyBtn.addEventListener('click', async () => {
+        const key = eulerApiKeyInput.value.trim();
+        localStorage.setItem('vexora_euler_api_key', key);
+        try {
+          await fetch(BACKEND_URL + '/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apiKeys: { eulerStream: key } })
+          });
+          showToast(key ? '✅ API Key EulerStream disimpan!' : 'API Key dikosongkan.');
+        } catch (_) {
+          showToast('Tersimpan di lokal.');
+        }
       });
     }
 

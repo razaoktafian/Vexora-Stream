@@ -43,7 +43,7 @@ import {
 // Deteksi URL Backend Server (Otomatis untuk Browser :3333, Vite dev, maupun Tauri Native App)
 const BACKEND_URL =
   typeof window !== 'undefined' &&
-  (window.location.port === '3333' || window.location.origin.includes(':3333'))
+    (window.location.port === '3333' || window.location.origin.includes(':3333'))
     ? ''
     : 'http://localhost:3333';
 
@@ -105,7 +105,15 @@ const STUDIO_ANIMATION_STYLES = `
     100% { width: 0%; }
   }
 
+  @keyframes popUpEntrance {
+    0% { transform: scale(0.4) translateY(36px); opacity: 0; }
+    60% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+    85% { transform: scale(0.97) translateY(1px); }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
   .anim-spring-island { animation: islandExpand 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+  .anim-popup-bounce { animation: popUpEntrance 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
   .anim-elastic-bounce { animation: elasticBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
   .anim-cyber-slide { animation: cyberSlide 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
   .anim-neon-glitch { animation: neonGlitch 0.45s steps(2, end) forwards; }
@@ -137,6 +145,12 @@ const OVERLAY_THEMES = [
     badge: 'Populer'
   },
   {
+    id: 'popup-card',
+    name: 'Dynamic Pop-Up',
+    subtitle: 'Floating Pop-Up 1 Per 1 (Anti-Timpa)',
+    badge: 'Trending'
+  },
+  {
     id: 'cyber-purple',
     name: 'Gaming Cyber',
     subtitle: 'Neon Purple & Scanline',
@@ -159,12 +173,19 @@ const OVERLAY_THEMES = [
     name: 'Royal Sultan Gold',
     subtitle: 'Luxury VIP Gold Border',
     badge: 'VIP'
+  },
+  {
+    id: 'viewer-visits',
+    name: 'Total View & Mampir',
+    subtitle: 'Hitung Total Penonton yang Masuk TikTok',
+    badge: 'Analytics'
   }
 ];
 
 // Preset Animasi Masuk
 const ANIMATION_PRESETS = [
   { id: 'spring-island', label: 'Spring Island' },
+  { id: 'popup-bounce', label: 'Pop-Up Bounce' },
   { id: 'elastic-bounce', label: 'Elastic Bounce' },
   { id: 'cyber-slide', label: 'Cyber Slide' },
   { id: 'neon-glitch', label: 'Neon Glitch' },
@@ -344,14 +365,22 @@ export default function App() {
   const [engineActive, setEngineActive] = useState(true);
   const [tiktokConnected, setTiktokConnected] = useState(false);
   const [youtubeConnected, setYoutubeConnected] = useState(false);
+  const [twitchConnected, setTwitchConnected] = useState(false);
   const [tkConnecting, setTkConnecting] = useState(false);
   const [ytConnecting, setYtConnecting] = useState(false);
+  const [twConnecting, setTwConnecting] = useState(false);
   const [tiktokUser, setTiktokUser] = useState('');
   const [ytUrl, setYtUrl] = useState('');
+  const [twitchChannel, setTwitchChannel] = useState('');
+  const [eulerApiKey, setEulerApiKey] = useState(
+    () => (typeof window !== 'undefined' ? localStorage.getItem('vexora_euler_api_key') || '' : '')
+  );
 
   // Live Metrics (Split & Total Viewers)
   const [tiktokViewers, setTiktokViewers] = useState(0);
+  const [tiktokTotalVisits, setTiktokTotalVisits] = useState(0);
   const [youtubeViewers, setYoutubeViewers] = useState(0);
+  const [twitchViewers, setTwitchViewers] = useState(0);
   const [totalLikes, setTotalLikes] = useState(0);
 
   // Live Chat Filter & Messages
@@ -472,7 +501,7 @@ export default function App() {
 
       if (force) window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utterance);
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Apply Server Config Snapshot
@@ -525,6 +554,11 @@ export default function App() {
       }
     }
 
+    if (cfg.apiKeys?.eulerStream && !eulerApiKey) {
+      setEulerApiKey(cfg.apiKeys.eulerStream);
+      localStorage.setItem('vexora_euler_api_key', cfg.apiKeys.eulerStream);
+    }
+
     if (cfg.widgetConfigs) {
       setWidgets((prev) =>
         prev.map((w) => {
@@ -540,10 +574,14 @@ export default function App() {
     if (!stats) return;
     setTiktokConnected(Boolean(stats.tiktokConnected));
     setYoutubeConnected(Boolean(stats.youtubeConnected));
+    setTwitchConnected(Boolean(stats.twitchConnected));
     if (stats.tiktokUsername) setTiktokUser((prev) => prev || stats.tiktokUsername);
     if (stats.youtubeTarget) setYtUrl((prev) => prev || stats.youtubeTarget);
+    if (stats.twitchChannel) setTwitchChannel((prev) => prev || stats.twitchChannel);
     setTiktokViewers(Number(stats.tiktokViewers) || 0);
+    setTiktokTotalVisits(Number(stats.tiktokTotalVisits) || 0);
     setYoutubeViewers(Number(stats.youtubeViewers) || 0);
+    setTwitchViewers(Number(stats.twitchViewers) || 0);
     setTotalLikes(Number(stats.totalLikes) || 0);
   };
 
@@ -726,10 +764,76 @@ export default function App() {
     setPreviewTriggerKey((prev) => prev + 1);
   };
 
+  // Kirim Test Event Nyata ke OBS untuk Widget & Tema Apapun
+  const handleTestOverlayInObs = async (widget, customTheme, customAnim, customScale) => {
+    if (!widget) return;
+    const themeToUse = customTheme || widget.selectedTheme;
+    const animToUse = customAnim || widget.animation;
+    const scaleToUse = customScale || widget.scale;
+    const sampleChat = PREVIEW_CHAT_POOL[(previewStep + 1) % PREVIEW_CHAT_POOL.length];
+
+    try {
+      if (widget.id === 'spotlight_pin') {
+        await fetch(`${BACKEND_URL}/api/pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: {
+              id: `test_pin_${Date.now()}`,
+              platform: sampleChat.platform === 'YT' ? 'youtube' : 'tiktok',
+              type: 'chat',
+              user: { nickname: sampleChat.user, username: sampleChat.user },
+              content: { text: sampleChat.msg }
+            },
+            durationSeconds: 15
+          })
+        });
+      } else {
+        let type = 'chat';
+        const customPayload = {
+          targetWidget: widget.id,
+          theme: themeToUse,
+          anim: animToUse,
+          scale: scaleToUse,
+          nickname: sampleChat.user,
+          text: sampleChat.msg
+        };
+
+        if (widget.id === 'gift_alert' || widget.id === 'goal_bar' || widget.id === 'gift_rank') {
+          type = 'gift';
+          customPayload.isBig = widget.id === 'gift_alert';
+        } else if (widget.id === 'follow_alert') {
+          type = 'follow';
+        } else if (widget.id === 'like_float') {
+          type = 'like';
+        } else if (widget.id === 'viewer_hud') {
+          type = 'member';
+        }
+
+        await fetch(`${BACKEND_URL}/api/simulate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            platform: 'tiktok',
+            type,
+            custom: customPayload
+          })
+        });
+      }
+
+      triggerSimulatedAlert(
+        'Test Dikirim ke OBS!',
+        `${widget.name} (${OVERLAY_THEMES.find((t) => t.id === themeToUse)?.name || themeToUse}) tampil di OBS.`
+      );
+    } catch (_) {
+      triggerSimulatedAlert('Gagal Mengirim Test ke OBS', 'Pastikan server lokal port 3333 sedang berjalan.');
+    }
+  };
+
   // Helper Copy ke Clipboard
   const handleCopy = (text, id) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
+      navigator.clipboard.writeText(text).catch(() => { });
     }
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -753,7 +857,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ widgetConfigs })
       });
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Toggle Status Aktif Widget
@@ -786,7 +890,7 @@ export default function App() {
 
     const url = getDynamicObsUrl(activeCustomWidget, modalTheme, modalScale, modalAnimation);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).catch(() => {});
+      navigator.clipboard.writeText(url).catch(() => { });
     }
     setModalCopied(true);
     setTimeout(() => setModalCopied(false), 2500);
@@ -822,7 +926,7 @@ export default function App() {
         await fetch(`${BACKEND_URL}/api/disconnect/tiktok`, { method: 'POST' });
         setTiktokConnected(false);
         triggerSimulatedAlert('TikTok Diputuskan', 'Koneksi TikTok LIVE berhasil dihentikan.');
-      } catch (_) {}
+      } catch (_) { }
       setTkConnecting(false);
       return;
     }
@@ -834,11 +938,15 @@ export default function App() {
     }
 
     setTkConnecting(true);
+    const cleanKey = (eulerApiKey || '').trim();
+    if (cleanKey) {
+      localStorage.setItem('vexora_euler_api_key', cleanKey);
+    }
     try {
       const res = await fetch(`${BACKEND_URL}/api/connect/tiktok`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanUser })
+        body: JSON.stringify({ username: cleanUser, apiKey: cleanKey || undefined })
       });
       const data = await res.json();
       if (data.ok) {
@@ -861,7 +969,7 @@ export default function App() {
         await fetch(`${BACKEND_URL}/api/disconnect/youtube`, { method: 'POST' });
         setYoutubeConnected(false);
         triggerSimulatedAlert('YouTube Diputuskan', 'Koneksi YouTube Live berhasil dihentikan.');
-      } catch (_) {}
+      } catch (_) { }
       setYtConnecting(false);
       return;
     }
@@ -892,11 +1000,52 @@ export default function App() {
     setYtConnecting(false);
   };
 
+  // Twitch Connect / Disconnect
+  const handleTwitchToggle = async () => {
+    if (twitchConnected) {
+      setTwConnecting(true);
+      try {
+        await fetch(`${BACKEND_URL}/api/disconnect/twitch`, { method: 'POST' });
+        setTwitchConnected(false);
+        triggerSimulatedAlert('Twitch Diputuskan', 'Koneksi Twitch Live Chat berhasil dihentikan.');
+      } catch (_) { }
+      setTwConnecting(false);
+      return;
+    }
+
+    const cleanChannel = twitchChannel.trim();
+    if (!cleanChannel) {
+      triggerSimulatedAlert('Channel Twitch Kosong', 'Masukkan username atau URL channel Twitch terlebih dahulu.');
+      return;
+    }
+
+    setTwConnecting(true);
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/connect/twitch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: cleanChannel })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setTwitchConnected(true);
+        if (data.result?.channel) setTwitchChannel(data.result.channel);
+        triggerSimulatedAlert('Twitch Terhubung', `Berhasil terhubung ke Twitch #${data.result?.channel || cleanChannel}`);
+      } else {
+        triggerSimulatedAlert('Gagal Terhubung ke Twitch', data.message || 'Periksa kembali nama channel Twitch.');
+      }
+    } catch (_) {
+      triggerSimulatedAlert('Error Koneksi Twitch', 'Tidak dapat menghubungi backend server.');
+    }
+    setTwConnecting(false);
+  };
+
   // Test Event Button (Top Bar -> Broadcast to Real OBS Overlay!)
   const handleGlobalTestEvent = async () => {
     const seq = [
       { platform: 'tiktok', type: 'gift', custom: { giftName: 'Rose', count: 5 } },
       { platform: 'youtube', type: 'superchat', custom: { amount: 'Rp 50.000' } },
+      { platform: 'twitch', type: 'chat' },
       { platform: 'tiktok', type: 'follow' },
       { platform: 'tiktok', type: 'like' }
     ];
@@ -943,7 +1092,7 @@ export default function App() {
     seenIdsRef.current.clear();
     try {
       await fetch(`${BACKEND_URL}/api/clear`, { method: 'POST' });
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Pin & Unpin Komentar ke OBS Spotlight
@@ -963,14 +1112,14 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: eventPayload, duration: 45 })
       });
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleUnpin = async () => {
     setPinnedMsg(null);
     try {
       await fetch(`${BACKEND_URL}/api/unpin`, { method: 'POST' });
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Kirim Pesan Moderator ke Backend + OBS
@@ -1025,7 +1174,7 @@ export default function App() {
         });
         triggerSimulatedAlert('Aturan Disimpan', 'Aturan multi-gift baru aktif di OBS.');
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleTestRule = async (rule) => {
@@ -1036,7 +1185,7 @@ export default function App() {
         body: JSON.stringify({ id: rule.id })
       });
       triggerSimulatedAlert(`Simulasi: ${rule.name}`, `Memutar ${rule.file} + SFX ${rule.sfx} di OBS`);
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleDeleteRule = async (id) => {
@@ -1047,7 +1196,7 @@ export default function App() {
         body: JSON.stringify({ id })
       });
       setGiftRules((prev) => prev.filter((r) => r.id !== id));
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Update Goals ke Backend & OBS
@@ -1062,7 +1211,7 @@ export default function App() {
         type === 'giftGoal' ? 'Target Koin Disimpan' : 'Target Likes Disimpan',
         `Target baru ${Number(targetVal).toLocaleString()} telah dikirim ke OBS.`
       );
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // CRUD Custom Commands & Moderasi
@@ -1086,7 +1235,7 @@ export default function App() {
         setNewCmd({ trigger: '', cooldownSec: 5, response: '' });
         triggerSimulatedAlert('Command Ditambahkan', 'Perintah chat otomatis siap dipakai.');
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleDeleteCommand = async (id) => {
@@ -1097,7 +1246,7 @@ export default function App() {
         body: JSON.stringify({ id })
       });
       setCommands((prev) => prev.filter((c) => c.id !== id));
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleSaveModeration = async () => {
@@ -1117,7 +1266,7 @@ export default function App() {
         })
       });
       triggerSimulatedAlert('Filter Moderasi Diperbarui', `${words.length} kata terlarang akan disensor otomatis.`);
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Helper untuk merender Live Preview Widget di dalam Modal dengan Animasi Hidup
@@ -1130,6 +1279,8 @@ export default function App() {
       switch (modalTheme) {
         case 'dynamic-island':
           return 'bg-black/95 text-white rounded-full border border-white/15 shadow-[0_14px_45px_rgba(0,0,0,0.9)] px-5 py-3';
+        case 'popup-card':
+          return 'bg-gradient-to-r from-slate-900/95 via-cyan-950/90 to-slate-900/95 text-white rounded-2xl border-2 border-cyan-400 shadow-[0_14px_35px_rgba(6,182,212,0.35)] px-5 py-3.5 backdrop-blur-xl';
         case 'cyber-purple':
           return 'bg-[#120B24]/95 text-white rounded-2xl border-2 border-indigo-500 shadow-[0_0_35px_rgba(99,102,241,0.55)] px-5 py-3.5';
         case 'frosted-glass':
@@ -1138,6 +1289,8 @@ export default function App() {
           return 'bg-[#18221D] text-emerald-300 rounded-none border-4 border-emerald-400 shadow-[6px_6px_0px_#10B981] px-5 py-3 font-mono';
         case 'royal-gold':
           return 'bg-gradient-to-r from-[#1E170A] via-[#2F230D] to-[#1E170A] text-amber-100 rounded-2xl border-2 border-amber-400/90 shadow-[0_0_35px_rgba(245,158,11,0.45)] px-5 py-3.5';
+        case 'viewer-visits':
+          return 'bg-gradient-to-r from-[#09121e]/95 via-[#0f172a]/95 to-[#09121e]/95 text-white rounded-2xl border-2 border-emerald-400/80 shadow-[0_12px_35px_rgba(16,185,129,0.3)] px-5 py-3.5 backdrop-blur-xl';
         default:
           return 'bg-slate-900 text-white rounded-xl border border-slate-700 p-4';
       }
@@ -1186,6 +1339,35 @@ export default function App() {
 
       const firstChat = PREVIEW_CHAT_POOL[previewStep % PREVIEW_CHAT_POOL.length];
       const secondChat = PREVIEW_CHAT_POOL[(previewStep + 1) % PREVIEW_CHAT_POOL.length];
+
+      if (modalTheme === 'popup-card') {
+        const activePopChat = PREVIEW_CHAT_POOL[previewStep % PREVIEW_CHAT_POOL.length];
+        return (
+          <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-md w-full px-4">
+            <div
+              key={`single-popup-${previewTriggerKey}`}
+              className={`${getThemeClasses()} ${animClass} flex items-center gap-3.5 relative overflow-hidden`}
+            >
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-500 to-indigo-500 p-0.5 shrink-0 shadow-[0_0_12px_rgba(56,189,248,0.5)]">
+                <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center text-xs font-black text-white">
+                  {activePopChat.user.charAt(0)}
+                </div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full text-white ${activePopChat.badgeColor}`}>
+                    {activePopChat.level}
+                  </span>
+                  <span className="text-xs font-bold truncate text-white">{activePopChat.user}</span>
+                  <span className="text-[9px] font-mono px-1.5 rounded bg-cyan-500/20 text-cyan-300">{activePopChat.platform}</span>
+                  <span className="text-[8px] font-semibold uppercase px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">1-per-1 Pop-Up</span>
+                </div>
+                <p className="text-xs text-white font-medium mt-0.5 leading-snug">{activePopChat.msg}</p>
+              </div>
+            </div>
+          </div>
+        );
+      }
 
       return (
         <div style={{ transform: `scale(${modalScale / 100})` }} className="space-y-3 max-w-md w-full px-4">
@@ -1270,8 +1452,8 @@ export default function App() {
                 {isGift
                   ? `${alertData.user} mengirim ${alertData.giftName}!`
                   : isFollow
-                  ? `${alertData.user} mulai mengikuti!`
-                  : `${alertData.user} mengirim ${comboCount} Likes!`}
+                    ? `${alertData.user} mulai mengikuti!`
+                    : `${alertData.user} mengirim ${comboCount} Likes!`}
               </div>
               <p className="text-xs opacity-90 mt-1 italic">"{alertData.quote}"</p>
             </div>
@@ -1330,6 +1512,8 @@ export default function App() {
     if (activeCustomWidget.id === 'viewer_hud') {
       const ttCount = tiktokViewers > 0 ? tiktokViewers : 1180 + (previewStep % 9) * 17;
       const ytCount = youtubeViewers > 0 ? youtubeViewers : 240 + (previewStep % 5) * 6;
+      const twCount = twitchViewers > 0 ? twitchViewers : 185 + (previewStep % 7) * 9;
+      const ttTotalVisits = tiktokTotalVisits > 0 ? tiktokTotalVisits : 3420 + (previewStep * 13);
 
       return (
         <div style={{ transform: `scale(${modalScale / 100})` }}>
@@ -1343,10 +1527,25 @@ export default function App() {
               <span className="text-pink-400">TikTok:</span>
               <span className="font-mono text-white transition-all">{ttCount.toLocaleString()}</span>
             </div>
+            {modalTheme === 'viewer-visits' && (
+              <>
+                <div className="h-4 w-px bg-emerald-400/30" />
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <span className="text-emerald-300">👁️ Total Mampir:</span>
+                  <span className="font-mono text-emerald-400 font-extrabold transition-all">{ttTotalVisits.toLocaleString()}</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono animate-pulse">+1</span>
+                </div>
+              </>
+            )}
             <div className="h-4 w-px bg-white/20" />
             <div className="flex items-center gap-1.5 text-xs font-bold">
               <span className="text-rose-400">YouTube:</span>
               <span className="font-mono text-white transition-all">{ytCount.toLocaleString()}</span>
+            </div>
+            <div className="h-4 w-px bg-white/20" />
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              <span className="text-purple-400">Twitch:</span>
+              <span className="font-mono text-white transition-all">{twCount.toLocaleString()}</span>
             </div>
           </div>
         </div>
@@ -1358,15 +1557,15 @@ export default function App() {
     const isSwapped = previewStep % 2 === 1;
     const leaderboardRows = isSwapped
       ? [
-          { rank: '1', name: 'Clarissa_22', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
-          { rank: '2', name: 'Sultan_Reza', val: '1,500 🪙', isNewTop: false },
-          { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
-        ]
+        { rank: '1', name: 'Clarissa_22', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
+        { rank: '2', name: 'Sultan_Reza', val: '1,500 🪙', isNewTop: false },
+        { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
+      ]
       : [
-          { rank: '1', name: 'Sultan_Reza', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
-          { rank: '2', name: 'Clarissa_22', val: '1,320 🪙', isNewTop: false },
-          { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
-        ];
+        { rank: '1', name: 'Sultan_Reza', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
+        { rank: '2', name: 'Clarissa_22', val: '1,320 🪙', isNewTop: false },
+        { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
+      ];
 
     return (
       <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-sm w-full px-4">
@@ -1381,15 +1580,13 @@ export default function App() {
           {leaderboardRows.map((r) => (
             <div
               key={r.name}
-              className={`flex items-center justify-between text-xs px-2 py-1 rounded-lg transition-all duration-500 ${
-                r.isNewTop ? 'bg-amber-400/15 border border-amber-400/30' : ''
-              }`}
+              className={`flex items-center justify-between text-xs px-2 py-1 rounded-lg transition-all duration-500 ${r.isNewTop ? 'bg-amber-400/15 border border-amber-400/30' : ''
+                }`}
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`w-5 h-5 rounded-full font-bold flex items-center justify-center text-[10px] ${
-                    r.rank === '1' ? 'bg-amber-400 text-black' : 'bg-white/10 text-slate-200'
-                  }`}
+                  className={`w-5 h-5 rounded-full font-bold flex items-center justify-center text-[10px] ${r.rank === '1' ? 'bg-amber-400 text-black' : 'bg-white/10 text-slate-200'
+                    }`}
                 >
                   #{r.rank}
                 </span>
@@ -1403,7 +1600,7 @@ export default function App() {
     );
   };
 
-  const totalViewers = tiktokViewers + youtubeViewers;
+  const totalViewers = tiktokViewers + youtubeViewers + twitchViewers;
   const formattedLikes = totalLikes >= 1000 ? `${(totalLikes / 1000).toFixed(1)}K` : totalLikes.toLocaleString();
 
   return (
@@ -1440,11 +1637,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('engine')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'engine'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'engine'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <Radio className="w-4 h-4" />
@@ -1455,11 +1651,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('widgets')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'widgets'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'widgets'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <Layers className="w-4 h-4" />
@@ -1472,11 +1667,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('chat')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'chat'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'chat'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <MessageSquare className="w-4 h-4" />
@@ -1489,11 +1683,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('rules')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'rules'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'rules'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <Sparkles className="w-4 h-4" />
@@ -1504,11 +1697,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('goals')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'goals'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'goals'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <Trophy className="w-4 h-4" />
@@ -1518,11 +1710,10 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('moderation')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                activeTab === 'moderation'
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'moderation'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5">
                 <Terminal className="w-4 h-4" />
@@ -1578,11 +1769,10 @@ export default function App() {
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => setActiveTab('engine')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${
-                tiktokConnected
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${tiktokConnected
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
                   : 'bg-slate-900 border-slate-800 text-slate-400'
-              }`}
+                }`}
             >
               <span className={`w-2 h-2 rounded-full ${tiktokConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`}></span>
               <span>TikTok: {tiktokConnected ? `@${tiktokUser || 'live'}` : 'Offline'}</span>
@@ -1590,14 +1780,24 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('engine')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${
-                youtubeConnected
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${youtubeConnected
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
                   : 'bg-rose-950/30 border-rose-900/40 text-rose-300'
-              }`}
+                }`}
             >
               <span className={`w-2 h-2 rounded-full ${youtubeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`}></span>
               <span>YouTube: {youtubeConnected ? 'Live' : 'Standby'}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('engine')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${twitchConnected
+                  ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+                  : 'bg-purple-950/30 border-purple-900/40 text-purple-300'
+                }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${twitchConnected ? 'bg-emerald-400 animate-pulse' : 'bg-purple-500'}`}></span>
+              <span>Twitch: {twitchConnected ? `#${twitchChannel || 'live'}` : 'Standby'}</span>
             </button>
 
             <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 text-[11px] text-slate-400 bg-slate-900/60 rounded-lg border border-slate-800">
@@ -1606,15 +1806,18 @@ export default function App() {
             </div>
           </div>
 
-          {/* Quick Metrics Ticker (Termasuk Viewers Terpisah TikTok & YouTube) */}
+          {/* Quick Metrics Ticker (Termasuk Viewers Terpisah TikTok, YouTube & Twitch) */}
           <div className="hidden lg:flex items-center gap-3.5 bg-[#131620] border border-slate-800 px-4 py-1.5 rounded-xl">
-            <div className="flex items-center gap-1.5 text-xs" title={`TikTok: ${tiktokViewers} | YouTube: ${youtubeViewers}`}>
+            <div className="flex items-center gap-1.5 text-xs" title={`TikTok: ${tiktokViewers} | YouTube: ${youtubeViewers} | Twitch: ${twitchViewers}`}>
               <Eye className="w-3.5 h-3.5 text-indigo-400" />
               <span className="text-slate-400">TT:</span>
               <span className="font-bold text-pink-400 font-mono">{tiktokViewers.toLocaleString()}</span>
               <span className="text-slate-600">|</span>
               <span className="text-slate-400">YT:</span>
               <span className="font-bold text-rose-400 font-mono">{youtubeViewers.toLocaleString()}</span>
+              <span className="text-slate-600">|</span>
+              <span className="text-slate-400">TW:</span>
+              <span className="font-bold text-purple-400 font-mono">{twitchViewers.toLocaleString()}</span>
               <span className="text-[10px] text-slate-400 font-mono">({totalViewers.toLocaleString()})</span>
             </div>
             <div className="w-px h-3 bg-slate-700"></div>
@@ -1731,6 +1934,15 @@ export default function App() {
                           </button>
 
                           <button
+                            onClick={() => handleTestOverlayInObs(item)}
+                            title="Kirim Test Event ke Layar OBS"
+                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Test</span>
+                          </button>
+
+                          <button
                             onClick={() => handleCopy(fullUrl, item.id)}
                             title="Salin URL OBS Cepat"
                             className="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700/70 transition cursor-pointer"
@@ -1790,6 +2002,15 @@ export default function App() {
                           >
                             <Sliders className="w-3.5 h-3.5" />
                             <span>Atur Tema & Preview</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleTestOverlayInObs(item)}
+                            title="Kirim Test Event ke Layar OBS"
+                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Test</span>
                           </button>
 
                           <button
@@ -1855,6 +2076,15 @@ export default function App() {
                           </button>
 
                           <button
+                            onClick={() => handleTestOverlayInObs(item)}
+                            title="Kirim Test Event ke Layar OBS"
+                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
+                          >
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Test</span>
+                          </button>
+
+                          <button
                             onClick={() => handleCopy(fullUrl, item.id)}
                             title="Salin URL OBS Cepat"
                             className="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700/70 transition cursor-pointer"
@@ -1870,34 +2100,33 @@ export default function App() {
             </div>
           )}
 
-          {/* VIEW: 2. DUAL ENGINE & KONEKSI */}
+          {/* VIEW: 2. MULTI ENGINE & KONEKSI */}
           {activeTab === 'engine' && (
-            <div className="max-w-5xl mx-auto space-y-6">
+            <div className="max-w-6xl mx-auto space-y-6">
               <div className="p-6 rounded-2xl bg-gradient-to-r from-[#131620] via-[#151A28] to-indigo-950/40 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className={`flex h-2.5 w-2.5 rounded-full ${engineActive ? 'bg-emerald-400 ring-4 ring-emerald-400/20' : 'bg-slate-600'}`}></span>
-                    <h2 className="text-xl font-bold text-white tracking-tight">Vexora Dual Live Engine</h2>
+                    <h2 className="text-xl font-bold text-white tracking-tight">Vexora Multi-Live Engine</h2>
                   </div>
                   <p className="text-xs text-slate-400 max-w-xl">
-                    Hubungkan akun TikTok Live dan YouTube Live secara bersamaan untuk menyatukan chat, alert saweran, dan pembaca suara TTS dalam satu layar OBS.
+                    Hubungkan akun TikTok Live, YouTube Live, dan Twitch Live secara bersamaan untuk menyatukan chat, alert saweran/bits, dan pembaca suara TTS dalam satu layar OBS.
                   </p>
                 </div>
 
                 <button
                   onClick={handleToggleEngine}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-lg cursor-pointer ${
-                    engineActive
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-lg cursor-pointer ${engineActive
                       ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                  }`}
+                    }`}
                 >
                   {engineActive ? <Square className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white" />}
                   <span>{engineActive ? 'Stop Engine' : 'Start Engine'}</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {/* TikTok Card */}
                 <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
                   <div className="flex items-center justify-between">
@@ -1912,11 +2141,10 @@ export default function App() {
                         </p>
                       </div>
                     </div>
-                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      tiktokConnected
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${tiktokConnected
                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         : 'bg-slate-800 text-slate-400 border-slate-700'
-                    }`}>
+                      }`}>
                       {tiktokConnected ? 'Connected' : 'Disconnected'}
                     </span>
                   </div>
@@ -1938,15 +2166,42 @@ export default function App() {
                       <button
                         onClick={handleTikTokToggle}
                         disabled={tkConnecting}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${
-                          tiktokConnected
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${tiktokConnected
                             ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                             : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                        }`}
+                          }`}
                       >
                         {tkConnecting ? 'Proses...' : tiktokConnected ? 'Putuskan' : 'Hubungkan'}
                       </button>
                     </div>
+                  </div>
+
+                  {/* EulerStream API Key (Gratis) */}
+                  <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <label className="font-medium text-slate-300 flex items-center gap-1.5">
+                        <span className="text-cyan-400 font-bold">🔑 EulerStream Sign API Key</span>
+                        <span className="text-[10px] text-slate-500">(Wajib jika IP dibatasi)</span>
+                      </label>
+                      <a
+                        href="https://www.eulerstream.com"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] text-cyan-400 hover:underline"
+                      >
+                        Daftar Gratis ↗
+                      </a>
+                    </div>
+                    <input
+                      type="text"
+                      value={eulerApiKey}
+                      onChange={(e) => {
+                        setEulerApiKey(e.target.value);
+                        localStorage.setItem('vexora_euler_api_key', e.target.value.trim());
+                      }}
+                      placeholder="Tempel API Key dari eulerstream.com..."
+                      className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
+                    />
                   </div>
                 </div>
 
@@ -1964,11 +2219,10 @@ export default function App() {
                         </p>
                       </div>
                     </div>
-                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                      youtubeConnected
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${youtubeConnected
                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         : 'bg-slate-800 text-slate-400 border-slate-700'
-                    }`}>
+                      }`}>
                       {youtubeConnected ? 'Connected' : 'Standby'}
                     </span>
                   </div>
@@ -1987,13 +2241,59 @@ export default function App() {
                       <button
                         onClick={handleYouTubeToggle}
                         disabled={ytConnecting}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${
-                          youtubeConnected
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${youtubeConnected
                             ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                             : 'bg-rose-600 hover:bg-rose-500 text-white'
-                        }`}
+                          }`}
                       >
                         {ytConnecting ? 'Proses...' : youtubeConnected ? 'Putuskan' : 'Hubungkan'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Twitch Card */}
+                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-purple-400 font-black border border-slate-700">
+                        TW
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white">Twitch Live</h3>
+                        <p className="text-[11px] text-slate-400">
+                          Penonton: <strong className="text-purple-400 font-mono">{twitchViewers.toLocaleString()}</strong> • Tanpa login OAuth
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${twitchConnected
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                      }`}>
+                      {twitchConnected ? 'Connected' : 'Standby'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-medium text-slate-300">Channel Twitch</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={twitchChannel}
+                        onChange={(e) => setTwitchChannel(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTwitchToggle()}
+                        placeholder="nama_channel atau twitch.tv/..."
+                        className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl py-2 px-3 text-xs text-slate-100 focus:outline-none focus:border-purple-500"
+                      />
+                      <button
+                        onClick={handleTwitchToggle}
+                        disabled={twConnecting}
+                        className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${twitchConnected
+                            ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                            : 'bg-purple-600 hover:bg-purple-500 text-white'
+                          }`}
+                      >
+                        {twConnecting ? 'Proses...' : twitchConnected ? 'Putuskan' : 'Hubungkan'}
                       </button>
                     </div>
                   </div>
@@ -2025,9 +2325,8 @@ export default function App() {
                       <button
                         key={tab}
                         onClick={() => setChatFilter(tab)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          chatFilter === tab ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-800'
-                        }`}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${chatFilter === tab ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:bg-slate-800'
+                          }`}
                       >
                         {tab === 'all' ? 'Semua Feed' : tab === 'gift' ? 'Gift & Donasi' : 'Chat Saja'}
                       </button>
@@ -2082,23 +2381,23 @@ export default function App() {
                       .map((msg) => (
                         <div
                           key={msg.id}
-                          className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition group ${
-                            msg.type === 'gift'
+                          className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition group ${msg.type === 'gift'
                               ? 'bg-amber-950/20 border-amber-800/40 text-amber-200'
                               : 'bg-[#0B0D14] border-slate-800/80 text-slate-200'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-start gap-3 min-w-0">
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase mt-0.5 shrink-0 ${
-                                msg.platform === 'tiktok'
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase mt-0.5 shrink-0 ${msg.platform === 'tiktok'
                                   ? 'bg-pink-600/30 text-pink-400 border border-pink-500/30'
                                   : msg.platform === 'youtube'
-                                  ? 'bg-rose-600/30 text-rose-400 border border-rose-500/30'
-                                  : 'bg-indigo-600/30 text-indigo-400'
-                              }`}
+                                    ? 'bg-rose-600/30 text-rose-400 border border-rose-500/30'
+                                    : msg.platform === 'twitch'
+                                      ? 'bg-purple-600/30 text-purple-300 border border-purple-500/30'
+                                      : 'bg-indigo-600/30 text-indigo-400'
+                                }`}
                             >
-                              {msg.platform === 'tiktok' ? 'TT' : msg.platform === 'youtube' ? 'YT' : 'HOST'}
+                              {msg.platform === 'tiktok' ? 'TT' : msg.platform === 'youtube' ? 'YT' : msg.platform === 'twitch' ? 'TW' : 'HOST'}
                             </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
@@ -2635,7 +2934,7 @@ export default function App() {
                   {/* Theme Cards Selector */}
                   <div className="space-y-2">
                     <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Pilih Gaya Tema</label>
-                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                       {OVERLAY_THEMES.map((theme) => {
                         const isSelected = modalTheme === theme.id;
                         return (
@@ -2645,11 +2944,10 @@ export default function App() {
                               setModalTheme(theme.id);
                               setPreviewTriggerKey((prev) => prev + 1);
                             }}
-                            className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-                              isSelected
+                            className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${isSelected
                                 ? 'bg-indigo-950/50 border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.18)]'
                                 : 'bg-[#141824] border-slate-800/90 hover:border-slate-700'
-                            }`}
+                              }`}
                           >
                             <div>
                               <div className="flex items-center gap-2">
@@ -2663,9 +2961,8 @@ export default function App() {
                               <div className="text-[11px] text-slate-400 mt-0.5">{theme.subtitle}</div>
                             </div>
 
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                              isSelected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
-                            }`}>
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
+                              }`}>
                               {isSelected && <Check className="w-3 h-3" />}
                             </div>
                           </button>
@@ -2702,11 +2999,10 @@ export default function App() {
                               setModalAnimation(anim.id);
                               setPreviewTriggerKey((prev) => prev + 1);
                             }}
-                            className={`py-1.5 px-2 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${
-                              modalAnimation === anim.id
+                            className={`py-1.5 px-2 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${modalAnimation === anim.id
                                 ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200'
                                 : 'bg-[#141824] border-slate-800 text-slate-400 hover:text-slate-200'
-                            }`}
+                              }`}
                           >
                             {anim.label}
                           </button>
@@ -2727,11 +3023,10 @@ export default function App() {
 
                   <button
                     onClick={handleApplyAndCopyModal}
-                    className={`w-full py-3 px-4 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
-                      modalCopied
+                    className={`w-full py-3 px-4 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${modalCopied
                         ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25'
                         : 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-indigo-600/30'
-                    }`}
+                      }`}
                   >
                     {modalCopied ? (
                       <>
@@ -2750,19 +3045,18 @@ export default function App() {
 
               {/* PANEL KANAN: KANVAS LIVE PREVIEW INTERAKTIF */}
               <div
-                className={`flex-1 relative flex flex-col justify-between overflow-hidden transition-colors duration-300 ${
-                  previewBg === 'greenscreen'
+                className={`flex-1 relative flex flex-col justify-between overflow-hidden transition-colors duration-300 ${previewBg === 'greenscreen'
                     ? 'bg-[#00B140]'
                     : previewBg === 'game'
-                    ? 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
-                    : 'bg-[#090B10]'
-                }`}
+                      ? 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
+                      : 'bg-[#090B10]'
+                  }`}
                 style={
                   previewBg === 'grid'
                     ? {
-                        backgroundImage: 'radial-gradient(#262D40 1.2px, transparent 1.2px)',
-                        backgroundSize: '22px 22px'
-                      }
+                      backgroundImage: 'radial-gradient(#262D40 1.2px, transparent 1.2px)',
+                      backgroundSize: '22px 22px'
+                    }
                     : undefined
                 }
               >
@@ -2771,25 +3065,22 @@ export default function App() {
                   <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/10">
                     <button
                       onClick={() => setPreviewBg('grid')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                        previewBg === 'grid' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${previewBg === 'grid' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
+                        }`}
                     >
                       Dark Grid
                     </button>
                     <button
                       onClick={() => setPreviewBg('game')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                        previewBg === 'game' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${previewBg === 'game' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
+                        }`}
                     >
                       Game Scene
                     </button>
                     <button
                       onClick={() => setPreviewBg('greenscreen')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                        previewBg === 'greenscreen' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${previewBg === 'greenscreen' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
+                        }`}
                     >
                       Green Screen
                     </button>
@@ -2798,11 +3089,10 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setAutoLoopPreview(!autoLoopPreview)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${
-                        autoLoopPreview
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${autoLoopPreview
                           ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300'
                           : 'bg-black/70 border-white/15 text-slate-300 hover:text-white'
-                      }`}
+                        }`}
                     >
                       <Repeat
                         className={`w-3.5 h-3.5 ${autoLoopPreview ? 'animate-spin' : ''}`}
@@ -2817,6 +3107,17 @@ export default function App() {
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Trigger Event Sekarang</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        handleManualPreviewTrigger();
+                        handleTestOverlayInObs(activeCustomWidget, modalTheme, modalAnimation, modalScale);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/95 hover:bg-emerald-500 backdrop-blur-md border border-emerald-400/40 text-xs font-bold text-white shadow-lg transition cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Test di OBS</span>
                     </button>
                   </div>
                 </div>
