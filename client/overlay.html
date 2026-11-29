@@ -15,14 +15,14 @@
       <div class="viewer-hud-pill" id="viewerHudCard">
         <span class="viewer-live-dot"></span>
         <span class="viewer-live-text">LIVE</span>
-        <span class="viewer-sep"></span>
-        <span class="viewer-plat tk">TikTok: <strong id="hudTkViewers">0</strong></span>
-        <span class="viewer-sep viewer-visits-only"></span>
-        <span class="viewer-plat visits viewer-visits-only" title="Total Pengunjung yang Sudah Mampir di TikTok">👁️ Total Mampir: <strong id="hudTkTotalVisits">0</strong></span>
-        <span class="viewer-sep"></span>
-        <span class="viewer-plat yt">YouTube: <strong id="hudYtViewers">0</strong></span>
-        <span class="viewer-sep"></span>
-        <span class="viewer-plat tw">Twitch: <strong id="hudTwViewers">0</strong></span>
+        <span class="viewer-sep" id="viewerSepTk"></span>
+        <span class="viewer-plat tk" id="viewerSegTk">TikTok: <strong id="hudTkViewers">0</strong></span>
+        <span class="viewer-sep viewer-visits-only" id="viewerSepVisits"></span>
+        <span class="viewer-plat visits viewer-visits-only" id="viewerSegVisits" title="Total Pengunjung yang Sudah Mampir di TikTok">👁️ Total Mampir: <strong id="hudTkTotalVisits">0</strong></span>
+        <span class="viewer-sep" id="viewerSepYt"></span>
+        <span class="viewer-plat yt" id="viewerSegYt">YouTube: <strong id="hudYtViewers">0</strong></span>
+        <span class="viewer-sep" id="viewerSepTw"></span>
+        <span class="viewer-plat tw" id="viewerSegTw">Twitch: <strong id="hudTwViewers">0</strong></span>
       </div>
     </div>
 
@@ -38,6 +38,16 @@
         </div>
       </div>
 
+      <div class="overlay-goal-item" id="donationGoalHud">
+        <div class="goal-hud-header">
+          <span id="donationGoalTitle">Target Donasi Saweran</span>
+          <span id="donationGoalNumbers" style="font-family:'JetBrains Mono', monospace; color:#34d399;">Rp 0 / Rp 500.000</span>
+        </div>
+        <div class="goal-hud-bar-wrap">
+          <div class="goal-hud-fill" id="donationGoalFill" style="width: 0%; background: linear-gradient(90deg, #10b981, #f59e0b);"></div>
+        </div>
+      </div>
+
       <div class="overlay-goal-item" id="likeGoalHud">
         <div class="goal-hud-header">
           <span id="likeGoalTitle">Target Likes</span>
@@ -49,15 +59,35 @@
       </div>
     </div>
 
-    <!-- 1B. Top Sultan Leaderboard HUD (Right Side below Goals) -->
+    <!-- 1B. 3 Independent Leaderboards HUD (Gift Coins, Donasi Rp, & Tap-Tap Likes) -->
     <div class="leaderboard-hud-container" id="leaderboardOverlayContainer">
-      <div class="leaderboard-hud-card" id="leaderboardHudCard">
+      <div class="leaderboard-hud-card" id="giftLeaderboardCard">
         <div class="leaderboard-hud-header">
-          <span>👑 TOP SULTAN HARI INI</span>
-          <span class="lb-live-tag">LIVE RANK</span>
+          <span id="giftLbHeaderTitle">👑 TOP 5 SULTAN GIFT</span>
+          <span class="lb-live-tag">COINS</span>
         </div>
         <div class="leaderboard-hud-list" id="leaderboardHudList">
           <div class="lb-empty-row">Menunggu gift pertama...</div>
+        </div>
+      </div>
+
+      <div class="leaderboard-hud-card is-donation-lb" id="donationLeaderboardCard">
+        <div class="leaderboard-hud-header">
+          <span id="donationLbHeaderTitle">💰 TOP 5 DONATUR SAWERAN</span>
+          <span class="lb-live-tag">IDR</span>
+        </div>
+        <div class="leaderboard-hud-list" id="donationLeaderboardHudList">
+          <div class="lb-empty-row">Menunggu saweran pertama...</div>
+        </div>
+      </div>
+
+      <div class="leaderboard-hud-card is-like-lb" id="likeLeaderboardCard">
+        <div class="leaderboard-hud-header">
+          <span id="likeLbHeaderTitle">❤️ TOP 5 TAP-TAP LIKES</span>
+          <span class="lb-live-tag">LIKES</span>
+        </div>
+        <div class="leaderboard-hud-list" id="likeLeaderboardHudList">
+          <div class="lb-empty-row">Menunggu tap-tap layar...</div>
         </div>
       </div>
     </div>
@@ -77,14 +107,16 @@
       </div>
     </div>
 
-    <!-- 3. Gift, SuperChat, Follow & Video Reaction Alert Overlay (Center) -->
+    <!-- 3. Gift, SuperChat, Follow & Video/GIF Reaction Alert Overlay (Center) -->
     <div class="alert-popup-container" id="alertContainer">
-      <!-- Optional Video / GIF Reaction Screen -->
+      <!-- Optional Video (.webm/.mp4) / GIF Reaction Screen -->
       <div class="video-reaction-box" id="reactionVideoBox">
-        <img id="reactionImg" src="" alt="Video Reaction">
+        <img id="reactionImg" src="" alt="Media Reaction" style="display: none;">
+        <video id="reactionVideo" playsinline muted loop style="display: none;"></video>
       </div>
 
       <div class="alert-card gift-alert" id="alertCard">
+        <div class="alert-qty-badge" id="alertQtyBadge" style="display: none;">x1 GIFT</div>
         <div class="alert-icon-wrap" id="alertIcon">🎁</div>
         <div class="alert-details">
           <h4 id="alertTitle">NEW GIFT ALERT</h4>

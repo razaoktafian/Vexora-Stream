@@ -17,10 +17,13 @@ fn find_server_script() -> Option<(PathBuf, PathBuf)> {
     }
 
     if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            check_dirs.push(parent.to_path_buf());
-            if let Some(grandparent) = parent.parent() {
-                check_dirs.push(grandparent.to_path_buf());
+        let mut cursor = exe.parent();
+        for _ in 0..4 {
+            if let Some(dir) = cursor {
+                check_dirs.push(dir.to_path_buf());
+                cursor = dir.parent();
+            } else {
+                break;
             }
         }
     }
@@ -61,6 +64,11 @@ pub fn run() {
                         let mut cmd = Command::new("node");
                         cmd.arg(&script_path);
                         cmd.current_dir(&root_dir);
+                        if let Ok(appdata) = std::env::var("APPDATA") {
+                            let data_dir = PathBuf::from(appdata).join("VexoraStream").join("data");
+                            let _ = std::fs::create_dir_all(&data_dir);
+                            cmd.env("VEXORA_DATA_DIR", data_dir);
+                        }
                         cmd.creation_flags(CREATE_NO_WINDOW);
 
                         match cmd.spawn() {

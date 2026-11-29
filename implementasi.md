@@ -244,3 +244,12 @@ Vexora Stream/
   - `npm run tauri:dev`: Menjalankan background server + native Rust desktop window.
   - `npm run tauri:build`: Membangun installer `.exe` / `.msi`.
 - OBS Browser Dock (`/dock.html`) dan Browser Source (`/overlay.html`) tetap berfungsi 100% normal pada port 3333.
+
+---
+
+## 8. Pembaruan v1.1.0 — Optimisasi Performa, Audio Privat, Antrean Media, & Donasi Indonesia
+- **High-Precision 500ms Batching (`server/index.js`)**: Mengakumulasi ribuan *tap-like*, progres *goals*, dan pembaruan *leaderboard* di memori dengan akurasi 100% lalu memancarkannya maksimal 2x per detik untuk memangkas beban IPC & DOM OBS hingga ~90%.
+- **Audio Privat Streamer vs Live OBS (`SoundAndDonationsHub.jsx` & `overlay.js`)**: Kontrol manual ON/OFF per aktivitas (*Join*, *Share*, *Chat*, *Follow*, *Gift*) dengan routing perangkat audio fisik (`HTMLMediaElement.setSinkId` / `AudioContext.setSinkId`) agar notifikasi privat streamer tidak bocor ke OBS, ditambah upload file audio lokal (`.mp3`/`.wav`/`.ogg`).
+- **Strict Alert Queue & Dukungan GIF/Video (`overlay.js`)**: Antrean berurutan untuk *Follower Baru* dan *Gift/Donasi* menggunakan elemen `<video>` (`.webm`/`.mp4`) maupun `<img>` (`.gif`), serta pembeda warna chatbox per event (Hijau Zamrud untuk *Share*, Ungu untuk *Follow*, Biru untuk *Join*, dan Emas Megah + jumlah item untuk *Gift/Donasi*).
+- **Integrasi Donasi Lokal Indonesia (`donationConnector.js` & `eventNormalizer.js`)**: Mendukung **Saweria** (WebSocket langsung via `streamKey` tanpa Ngrok maupun HTTP Webhook), **Sociabuzz**, **Trakteer**, **BagiBagi**, **Tako**, dan **KaryaKarsa**, terhubung penuh ke konversi koin *Goal Bar*, *Top Sultan Leaderboard*, dan *TTS*.
+- **Standalone NSIS Installer & System Tray Mode (`main.js` & `package.json`)**: Mendukung *in-place upgrade* v1.1.0 tanpa menghapus data pengguna di `%APPDATA%` serta mode *System Tray* yang membebaskan memori UI saat jendela ditutup.

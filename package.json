@@ -1,7 +1,7 @@
 {
   "name": "vexora-stream",
-  "version": "1.0.0",
-  "description": "",
+  "version": "1.1.0",
+  "description": "Vexora Stream - Unified Multi-Platform Live Streaming and Indonesian Donation Suite",
   "main": "main.js",
   "scripts": {
     "start": "node server/index.js",
@@ -30,11 +30,7 @@
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "lucide-react": "^1.72.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "socket.io": "^4.8.4",
-    "socket.io-client": "^4.8.4",
     "tiktok-live-connector": "^2.5.0",
     "ws": "^8.21.3",
     "youtube-chat": "^2.2.0"
@@ -46,6 +42,10 @@
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
+    "lucide-react": "^1.72.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "socket.io-client": "^4.8.4",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.8"
   },
@@ -53,6 +53,10 @@
     "appId": "com.vexorastudios.vexorastream",
     "productName": "Vexora Stream",
     "copyright": "Copyright © 2026 Vexora Studios",
+    "toolsets": {
+      "nsis": "1.2.1",
+      "winCodeSign": "1.1.0"
+    },
     "directories": {
       "output": "release"
     },
@@ -69,7 +73,9 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Vexora Stream",
@@ -83,6 +89,10 @@
       "assets/**/*",
       "package.json"
     ],
-    "asar": true
+    "asar": true,
+    "asarUnpack": [
+      "client/**/*",
+      "assets/**/*"
+    ]
   }
 }

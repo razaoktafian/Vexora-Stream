@@ -142,6 +142,11 @@ class TikTokConnector {
       if (event) queueManager.addEvent(event);
     });
 
+    this.connection.on('subscribe', (data) => {
+      const event = normalizeTikTokEvent('subscribe', data);
+      if (event) queueManager.addEvent(event);
+    });
+
     this.connection.on('share', (data) => {
       const event = normalizeTikTokEvent('share', { ...data, displayType: 'share' });
       if (event) queueManager.addEvent(event);

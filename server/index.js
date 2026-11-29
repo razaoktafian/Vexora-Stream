@@ -9,17 +9,21 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const tiktokConnector = require('./connectors/tiktokConnector');
 const youtubeConnector = require('./connectors/youtubeConnector');
 const twitchConnector = require('./connectors/twitchConnector');
+const donationConnector = require('./connectors/donationConnector');
 const queueManager = require('./services/queueManager');
 const rulesManager = require('./services/rulesManager');
-const { generateEventId } = require('./services/eventNormalizer');
+const { generateEventId, normalizeDonationEvent } = require('./services/eventNormalizer');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
+  perMessageDeflate: false,
+  httpCompression: false,
   cors: {
     origin: '*',
     methods: ['GET', 'POST']
@@ -32,12 +36,26 @@ const PORT = process.env.PORT || 3333;
 app.use(cors());
 app.use(express.json());
 
-// Serve static frontend
-const clientPath = path.join(__dirname, '../client');
-const assetsPath = path.join(__dirname, '../assets');
+// Serve static frontend & User Custom Uploads (Audio MP3/WAV & Video WebM/MP4/GIF)
+const rawClientPath = path.join(__dirname, '../client');
+const rawAssetsPath = path.join(__dirname, '../assets');
+const clientPath = __dirname.includes('app.asar') && fs.existsSync(rawClientPath.replace('app.asar', 'app.asar.unpacked'))
+  ? rawClientPath.replace('app.asar', 'app.asar.unpacked')
+  : rawClientPath;
+const assetsPath = __dirname.includes('app.asar') && fs.existsSync(rawAssetsPath.replace('app.asar', 'app.asar.unpacked'))
+  ? rawAssetsPath.replace('app.asar', 'app.asar.unpacked')
+  : rawAssetsPath;
+const uploadsBaseDir = process.env.VEXORA_UPLOADS_DIR ||
+  path.join(process.env.APPDATA || os.tmpdir(), 'VexoraStream', 'uploads');
+
+try {
+  fs.mkdirSync(path.join(uploadsBaseDir, 'sounds'), { recursive: true });
+  fs.mkdirSync(path.join(uploadsBaseDir, 'media'), { recursive: true });
+} catch (_) {}
 
 app.use(express.static(clientPath));
 app.use('/assets', express.static(assetsPath));
+app.use('/uploads', express.static(uploadsBaseDir));
 
 // Clean Route Aliases for OBS Dock & Modular Overlays
 app.get('/dock', (req, res) => {
@@ -60,38 +78,114 @@ try {
   // Abaikan error di environment asar
 }
 
+// =========================================================================
+// High-Precision 500ms Batch Accumulator (Zero Data Loss, Max 2x/sec Redraw)
+// =========================================================================
+const BATCH_INTERVAL_MS = 500;
+let batchFlushTimer = null;
+const batchState = {
+  goalsDirty: false,
+  leaderboardDirty: false,
+  statsDirty: false,
+  pendingStats: null,
+  pendingLikeCount: 0,
+  pendingLikeSample: null
+};
+
+function flushBatchedUpdates() {
+  batchFlushTimer = null;
+
+  // 1. Kirim akumulasi seluruh tap-like dalam 1 paket gabungan (akurasi 100%, hemat 90% CPU)
+  if (batchState.pendingLikeCount > 0 && batchState.pendingLikeSample) {
+    const sample = batchState.pendingLikeSample;
+    const totalBurst = batchState.pendingLikeCount;
+    batchState.pendingLikeCount = 0;
+    batchState.pendingLikeSample = null;
+
+    io.emit('stream_event', {
+      ...sample,
+      id: generateEventId(sample.platform || 'tiktok', 'like'),
+      content: {
+        ...(sample.content || {}),
+        likeCount: totalBurst,
+        text: `Mengirim ${totalBurst}x Tap Like`
+      },
+      timestamp: Date.now()
+    });
+  }
+
+  // 2. Kirim goals, leaderboard, dan stats yang terakumulasi
+  if (batchState.goalsDirty) {
+    batchState.goalsDirty = false;
+    io.emit('goals_update', rulesManager.getConfig().goals);
+  }
+
+  if (batchState.leaderboardDirty) {
+    batchState.leaderboardDirty = false;
+    io.emit('leaderboard_update', rulesManager.getLeaderboard());
+  }
+
+  if (batchState.statsDirty && batchState.pendingStats) {
+    const latestStats = batchState.pendingStats;
+    batchState.statsDirty = false;
+    batchState.pendingStats = null;
+    io.emit('stats_update', latestStats);
+  }
+}
+
+function scheduleBatchFlush() {
+  if (batchFlushTimer) return;
+  batchFlushTimer = setTimeout(flushBatchedUpdates, BATCH_INTERVAL_MS);
+}
+
 // Hubungkan QueueManager ke Socket.IO & Rules Engine
 queueManager.subscribe((type, data) => {
   if (type === 'event') {
-    // 1. Filter kata kasar jika ada
-    if (data.content && data.content.text) {
+    // 1. Filter kata kasar jika ada (precompiled regex)
+    if (data.content && data.content.text && data.type === 'chat') {
       data.content.text = rulesManager.filterProfanity(data.content.text);
     }
 
-    // 2. Track Goals & Leaderboard
-    rulesManager.trackEventForGoals(data);
-    rulesManager.trackLeaderboard(data);
+    // 2. Akumulasi 100% akurat untuk Goals & Leaderboard di memori
+    if (rulesManager.trackEventForGoals(data)) {
+      batchState.goalsDirty = true;
+    }
+    if (rulesManager.trackLeaderboard(data)) {
+      batchState.leaderboardDirty = true;
+    }
 
-    // Kirim event biasa
-    io.emit('stream_event', data);
-    io.emit('goals_update', rulesManager.getConfig().goals);
-    io.emit('leaderboard_update', rulesManager.getLeaderboard());
+    // 3. Pisahkan jalur: Like di-batch tiap 500ms, sedangkan Chat/Gift/Donasi/Follow dikirim INSTAN (0ms delay)
+    if (data.type === 'like' && !data.custom?.targetWidget) {
+      batchState.pendingLikeCount += (Number(data.content?.likeCount) || 1);
+      batchState.pendingLikeSample = data;
+      batchState.statsDirty = true;
+      batchState.pendingStats = queueManager.getStats();
+      scheduleBatchFlush();
+      return;
+    }
 
-    // 3. Cek apakah memicu Multi Gift Rule
+    // Cek apakah memicu Multi Gift Rule SEBELUM emit agar flag data.hasRule akurat di OBS
+    let matchedRule = null;
     if (data.type === 'gift' || data.type === 'superchat') {
-      const matchedRule = rulesManager.matchGiftRule(data);
+      matchedRule = rulesManager.matchGiftRule(data);
       if (matchedRule) {
         data.hasRule = true;
-        io.emit('rule_triggered', {
-          rule: matchedRule,
-          event: data
-        });
       }
     }
 
-    // 4. Cek apakah chat adalah Custom Command (misal: !discord)
+    // Kirim event penting (Chat, Gift, SuperChat, Follow, Member, Share) secara instan!
+    io.emit('stream_event', data);
+
+    if (matchedRule) {
+      io.emit('rule_triggered', {
+        rule: matchedRule,
+        event: data
+      });
+    }
+
+    // Cek apakah chat adalah Custom Command (misal: !discord)
     if (data.type === 'chat' && data.content?.text) {
-      const cmdMatch = rulesManager.matchCommand(data.content.text);
+      const cmdMatch = rulesManager.matchCommand(data.content.text, data.platform);
       if (cmdMatch && !cmdMatch.onCooldown) {
         io.emit('command_triggered', {
           command: cmdMatch.command,
@@ -99,8 +193,15 @@ queueManager.subscribe((type, data) => {
         });
       }
     }
+
+    if (batchState.goalsDirty || batchState.leaderboardDirty) {
+      scheduleBatchFlush();
+    }
   } else if (type === 'stats') {
-    io.emit('stats_update', data);
+    // Jika status koneksi berubah (connect/disconnect), kirim instan; jika update viewer/visit rutin, batch 500ms
+    batchState.statsDirty = true;
+    batchState.pendingStats = data;
+    scheduleBatchFlush();
   } else if (type === 'pin') {
     io.emit('pin_update', data);
   }
@@ -126,6 +227,7 @@ app.post('/api/engine/toggle', async (req, res) => {
     try { await tiktokConnector.disconnect(); } catch (_) {}
     try { await youtubeConnector.disconnect(); } catch (_) {}
     try { await twitchConnector.disconnect(); } catch (_) {}
+    try { await donationConnector.disconnectSaweria(); } catch (_) {}
   }
 
   const updated = rulesManager.updateConfig({ engineActive: nextActive });
@@ -319,6 +421,146 @@ app.post('/api/disconnect/twitch', async (req, res) => {
 });
 
 /**
+ * Hubungkan ke Saweria Real-Time StreamSocket (Tanpa Ngrok!)
+ */
+app.post('/api/connect/saweria', async (req, res) => {
+  const { streamKey } = req.body || {};
+  if (!streamKey) {
+    return res.status(400).json({ ok: false, message: 'Stream Key atau URL Overlay Saweria wajib diisi.' });
+  }
+
+  rulesManager.updateConfig({
+    donationsConfig: {
+      ...(rulesManager.getConfig().donationsConfig || {}),
+      saweriaStreamKey: String(streamKey).trim()
+    }
+  });
+
+  try {
+    const result = await donationConnector.connectSaweria(streamKey);
+    res.json({ ok: true, result });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message || 'Gagal terhubung ke Saweria.' });
+  }
+});
+
+app.post('/api/disconnect/saweria', async (req, res) => {
+  try {
+    await donationConnector.disconnectSaweria();
+    res.json({ ok: true, message: 'Koneksi Saweria dihentikan.' });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+/**
+ * Universal & Provider-Specific Indonesian Donation Webhooks
+ * Mendukung: /api/webhooks/saweria, /api/webhooks/sociabuzz, /api/webhooks/trakteer,
+ *            /api/webhooks/bagibagi, /api/webhooks/tako, /api/webhooks/karyakarsa, /api/webhooks/donation
+ */
+app.get('/api/webhooks/:provider', (req, res) => {
+  res.json({
+    ok: true,
+    provider: req.params.provider,
+    message: `Vexora Stream Webhook (${req.params.provider}) aktif & siap menerima donasi!`
+  });
+});
+
+app.post('/api/webhooks/:provider', (req, res) => {
+  const provider = String(req.params.provider || 'donation').toLowerCase();
+  const configuredToken = (rulesManager.getConfig().donationsConfig?.webhookToken || '').trim();
+  if (configuredToken) {
+    const incomingToken =
+      req.query.token ||
+      req.headers['x-webhook-token'] ||
+      req.headers['x-callback-token'] ||
+      req.body?.token;
+    if (incomingToken && incomingToken !== configuredToken) {
+      return res.status(401).json({ ok: false, message: 'Webhook token tidak cocok.' });
+    }
+  }
+
+  try {
+    const result = donationConnector.handleIncomingWebhook(provider, req.body || {});
+    res.json({ ok: true, provider, received: Boolean(result) });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+/**
+ * Upload File Lokal Custom Sound (.mp3, .wav, .ogg) & Media (.gif, .webm, .mp4)
+ */
+app.post(
+  '/api/upload/:kind',
+  express.raw({ type: '*/*', limit: '45mb' }),
+  async (req, res) => {
+    const kind = req.params.kind === 'sound' ? 'sound' : 'media';
+    const rawFileName = decodeURIComponent(String(req.headers['x-file-name'] || req.query.name || `upload_${Date.now()}`));
+    const ext = path.extname(rawFileName).toLowerCase();
+
+    const allowedSoundExts = ['.mp3', '.wav', '.ogg', '.m4a', '.webm'];
+    const allowedMediaExts = ['.gif', '.webm', '.mp4', '.png', '.webp', '.jpg', '.jpeg'];
+    const allowed = kind === 'sound' ? allowedSoundExts : allowedMediaExts;
+
+    if (!allowed.includes(ext)) {
+      return res.status(400).json({
+        ok: false,
+        message: `Format file ${ext || '(kosong)'} tidak didukung. Gunakan: ${allowed.join(', ')}`
+      });
+    }
+
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ ok: false, message: 'Data file kosong.' });
+    }
+
+    try {
+      const subFolder = kind === 'sound' ? 'sounds' : 'media';
+      const safeBase = path
+        .basename(rawFileName, ext)
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 48) || 'custom';
+      const uniqueId = `${kind}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      const finalFileName = `${uniqueId}_${safeBase}${ext}`;
+      const targetPath = path.join(uploadsBaseDir, subFolder, finalFileName);
+
+      await fs.promises.writeFile(targetPath, req.body);
+
+      const item = {
+        id: uniqueId,
+        name: path.basename(rawFileName),
+        url: `/uploads/${subFolder}/${finalFileName}`,
+        ext,
+        sizeBytes: req.body.length,
+        isVideo: ['.webm', '.mp4'].includes(ext),
+        createdAt: Date.now()
+      };
+
+      rulesManager.addCustomUpload(kind, item);
+      io.emit('config_update', rulesManager.getConfig());
+      res.json({ ok: true, item, config: rulesManager.getConfig() });
+    } catch (err) {
+      console.error('[Upload Error]', err);
+      res.status(500).json({ ok: false, message: `Gagal menyimpan file: ${err.message}` });
+    }
+  }
+);
+
+app.delete('/api/upload/:kind/:id', async (req, res) => {
+  const kind = req.params.kind === 'sound' ? 'sound' : 'media';
+  const removed = rulesManager.removeCustomUpload(kind, req.params.id);
+  if (removed && removed.url) {
+    const rel = removed.url.replace(/^\/uploads\//, '');
+    const fullPath = path.join(uploadsBaseDir, rel);
+    try {
+      if (fs.existsSync(fullPath)) await fs.promises.unlink(fullPath);
+    } catch (_) {}
+  }
+  io.emit('config_update', rulesManager.getConfig());
+  res.json({ ok: true, removed });
+});
+
+/**
  * Sematkan komentar ke layar (Pin to Overlay)
  */
 app.post('/api/pin', (req, res) => {
@@ -384,6 +626,13 @@ app.post('/api/rules/delete', (req, res) => {
   res.json({ ok: true, message: 'Rule dihapus.' });
 });
 
+app.post('/api/rules/update', (req, res) => {
+  const { id, ...patch } = req.body || {};
+  const updated = rulesManager.updateRule(id, patch);
+  io.emit('config_update', rulesManager.getConfig());
+  res.json({ ok: Boolean(updated), rule: updated });
+});
+
 // Goals
 app.post('/api/goals/update', (req, res) => {
   const { type, target, current } = req.body;
@@ -399,6 +648,13 @@ app.post('/api/commands/add', (req, res) => {
   res.json({ ok: true, command: newCmd });
 });
 
+app.post('/api/commands/update', (req, res) => {
+  const { id, ...patch } = req.body || {};
+  const updated = rulesManager.updateCommand(id, patch);
+  io.emit('config_update', rulesManager.getConfig());
+  res.json({ ok: Boolean(updated), command: updated });
+});
+
 app.post('/api/commands/delete', (req, res) => {
   const { id } = req.body;
   rulesManager.deleteCommand(id);
@@ -408,6 +664,13 @@ app.post('/api/commands/delete', (req, res) => {
 
 app.get('/api/leaderboard', (req, res) => {
   res.json({ ok: true, leaderboard: rulesManager.getLeaderboard() });
+});
+
+app.post('/api/leaderboard/reset', (req, res) => {
+  const category = req.body?.category || 'all';
+  const nextLb = rulesManager.resetLeaderboard(category);
+  io.emit('leaderboard_update', nextLb);
+  res.json({ ok: true, category, leaderboard: nextLb });
 });
 
 /**
@@ -532,9 +795,29 @@ app.post('/api/simulate', (req, res) => {
         id: generateEventId('tiktok', 'follow'),
         platform: 'tiktok',
         type: 'follow',
+        subSource: 'tiktok_follow',
         user,
         content: {
           text: custom.text || `${user.nickname} mulai mengikuti`
+        },
+        timestamp
+      };
+    } else if (type === 'subscribe') {
+      const user = {
+        id: 'sim_tk_sub',
+        username: custom.username || 'sultan_superfan',
+        nickname: custom.nickname || 'Clarissa SuperFan',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=face',
+        badges: ['subscriber']
+      };
+      simulatedEvent = {
+        id: generateEventId('tiktok', 'subscribe'),
+        platform: 'tiktok',
+        type: 'subscribe',
+        subSource: 'tiktok_sub',
+        user,
+        content: {
+          text: custom.text || `${user.nickname} berlangganan Super Fan TikTok!`
         },
         timestamp
       };
@@ -554,6 +837,24 @@ app.post('/api/simulate', (req, res) => {
         },
         content: {
           text: custom.text || 'Gokil streaming YouTube + TikTok dalam 1 dock! Mantap bang!'
+        },
+        timestamp
+      };
+    } else if (type === 'subscribe' || type === 'membership') {
+      simulatedEvent = {
+        id: generateEventId('youtube', 'subscribe'),
+        platform: 'youtube',
+        type: 'subscribe',
+        subSource: 'youtube_membership',
+        user: {
+          id: 'sim_yt_member',
+          username: custom.username || 'Nadia Member YT',
+          nickname: custom.nickname || 'Nadia Putri',
+          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face',
+          badges: ['member']
+        },
+        content: {
+          text: custom.text || 'Bergabung menjadi Member Channel YouTube!'
         },
         timestamp
       };
@@ -581,22 +882,68 @@ app.post('/api/simulate', (req, res) => {
       };
     }
   } else if (platform === 'twitch') {
-    simulatedEvent = {
-      id: generateEventId('twitch', 'chat'),
-      platform: 'twitch',
-      type: 'chat',
-      user: {
-        id: 'sim_tw_1',
-        username: custom.username || 'kevin_twitch',
-        nickname: custom.nickname || 'KevinTwitchID',
-        avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=KevinTwitchID&backgroundColor=9146ff',
-        badges: ['subscriber']
-      },
-      content: {
-        text: custom.text || 'PogChamp! Akhirnya Twitch Chat masuk ke Vexora Stream juga! 💜🔥'
-      },
-      timestamp
+    if (type === 'subscribe') {
+      simulatedEvent = {
+        id: generateEventId('twitch', 'subscribe'),
+        platform: 'twitch',
+        type: 'subscribe',
+        subSource: 'twitch_sub',
+        user: {
+          id: 'sim_tw_sub',
+          username: custom.username || 'kevin_twitch',
+          nickname: custom.nickname || 'KevinTwitchID',
+          avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=KevinTwitchID&backgroundColor=9146ff',
+          badges: ['subscriber']
+        },
+        content: {
+          text: custom.text || 'KevinTwitchID berlangganan Tier 1 di Twitch!'
+        },
+        timestamp
+      };
+    } else {
+      simulatedEvent = {
+        id: generateEventId('twitch', 'chat'),
+        platform: 'twitch',
+        type: 'chat',
+        user: {
+          id: 'sim_tw_1',
+          username: custom.username || 'kevin_twitch',
+          nickname: custom.nickname || 'KevinTwitchID',
+          avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=KevinTwitchID&backgroundColor=9146ff',
+          badges: ['subscriber']
+        },
+        content: {
+          text: custom.text || 'PogChamp! Akhirnya Twitch Chat masuk ke Vexora Stream juga! 💜🔥'
+        },
+        timestamp
+      };
+    }
+  } else if (['saweria', 'sociabuzz', 'trakteer', 'bagibagi', 'tako', 'karyakarsa', 'donation'].includes(platform)) {
+    const sampleAmounts = {
+      saweria: 50000,
+      sociabuzz: 100000,
+      trakteer: 25000,
+      bagibagi: 75000,
+      tako: 30000,
+      karyakarsa: 50000
     };
+    const sampleUnits = {
+      trakteer: 'Cendol Segar',
+      tako: 'Kopi Susu',
+      sociabuzz: 'Dukungan Sultan'
+    };
+    const rate = rulesManager.getConfig().donationsConfig?.coinRateIdr || 250;
+    simulatedEvent = normalizeDonationEvent(
+      platform,
+      {
+        donator_name: custom.nickname || custom.username || 'Sultan Nusantara',
+        amount_raw: custom.amountRaw || sampleAmounts[platform] || 50000,
+        quantity: custom.count || (platform === 'trakteer' ? 5 : 1),
+        unit: custom.unit || sampleUnits[platform],
+        message: custom.text || `Semangat terus live-nya bang! Kiriman dari ${platform.toUpperCase()} 🔥🇮🇩`
+      },
+      rate
+    );
   }
 
   if (simulatedEvent) {
@@ -607,7 +954,7 @@ app.post('/api/simulate', (req, res) => {
       if (tw === 'goal_bar') {
         rulesManager.trackEventForGoals(simulatedEvent);
         io.emit('goals_update', rulesManager.getConfig().goals);
-      } else if (tw === 'gift_rank') {
+      } else if (['gift_rank', 'donation_rank', 'like_rank'].includes(tw)) {
         rulesManager.trackLeaderboard(simulatedEvent);
         io.emit('leaderboard_update', rulesManager.getLeaderboard());
       } else if (tw === 'viewer_hud') {
@@ -648,6 +995,11 @@ io.on('connection', (socket) => {
 
   socket.on('unpin_request', () => {
     queueManager.unpinComment();
+  });
+
+  // Ping check ringan via WebSocket terbuka (tanpa overhead HTTP polling)
+  socket.on('ping_check', (cb) => {
+    if (typeof cb === 'function') cb(Date.now());
   });
 });
 

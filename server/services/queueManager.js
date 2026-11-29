@@ -14,15 +14,19 @@ class QueueManager {
       tiktokConnected: false,
       youtubeConnected: false,
       twitchConnected: false,
+      saweriaConnected: false,
       tiktokUsername: '',
       youtubeTarget: '',
       twitchChannel: '',
+      saweriaStreamKey: '',
       tiktokViewers: 0,
       tiktokTotalVisits: 0,
       youtubeViewers: 0,
       twitchViewers: 0,
       totalLikes: 0,
       totalGifts: 0,
+      totalDonationsIdr: 0,
+      totalShares: 0,
       totalChats: 0,
       startedAt: Date.now()
     };
@@ -33,19 +37,26 @@ class QueueManager {
   addEvent(event) {
     if (!event || !event.id) return;
 
-    // Tambahkan ke riwayat
-    this.eventHistory.push(event);
-    if (this.eventHistory.length > this.historyLimit) {
-      this.eventHistory.shift();
+    // Jangan masukkan spam tap-like ke riwayat feed agar histori chat penting tidak tergeser & hemat RAM
+    if (event.type !== 'like') {
+      this.eventHistory.push(event);
+      if (this.eventHistory.length > this.historyLimit) {
+        this.eventHistory.shift();
+      }
     }
 
-    // Update metrik
+    // Update metrik 100% akurat
     if (event.type === 'chat') {
       this.stats.totalChats += 1;
     } else if (event.type === 'gift' || event.type === 'superchat') {
       this.stats.totalGifts += 1;
+      if (event.content?.superchat?.rawAmount) {
+        this.stats.totalDonationsIdr += (Number(event.content.superchat.rawAmount) || 0);
+      }
+    } else if (event.type === 'share') {
+      this.stats.totalShares = (this.stats.totalShares || 0) + 1;
     } else if (event.type === 'like') {
-      this.stats.totalLikes += (event.content?.likeCount || 1);
+      this.stats.totalLikes += (Number(event.content?.likeCount) || 1);
     } else if (event.type === 'member' && event.platform === 'tiktok') {
       this.stats.tiktokTotalVisits += 1;
       this.notifySubscribers('stats', this.getStats());
@@ -78,6 +89,14 @@ class QueueManager {
     this.stats.twitchConnected = connected;
     if (channel) this.stats.twitchChannel = channel;
     if (viewers !== undefined) this.stats.twitchViewers = viewers;
+    this.notifySubscribers('stats', this.getStats());
+  }
+
+  setDonationStatus(connected, streamKey = '') {
+    this.stats.saweriaConnected = Boolean(connected);
+    if (streamKey) {
+      this.stats.saweriaStreamKey = `${streamKey.slice(0, 4)}...${streamKey.slice(-4)}`;
+    }
     this.notifySubscribers('stats', this.getStats());
   }
 

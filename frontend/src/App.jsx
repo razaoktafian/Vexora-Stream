@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { io } from 'socket.io-client';
 import {
   Radio,
@@ -37,8 +37,28 @@ import {
   CheckCircle2,
   Repeat,
   AudioWaveform,
-  Star
+  Star,
+  Cpu,
+  Headphones,
+  Upload,
+  Clock
 } from 'lucide-react';
+import { TopMetricsTicker, ChatMessageItem, WidgetCard, PlatformTogglePills } from './components/MemoizedUI';
+import {
+  BUILTIN_SOUND_PRESETS,
+  playStudioSoundSource,
+  uploadLocalAsset,
+  resolveBackendAssetUrl,
+  isVideoMediaUrl,
+  SoundAndMediaPanel,
+  IndonesianDonationsPanel
+} from './components/SoundAndDonationsHub';
+import {
+  DEFAULT_CHAT_CUSTOM,
+  CHAT_STYLE_PRESETS,
+  ChatCustomizerSidebarControls,
+  ChatCustomLiveStage
+} from './components/ChatOverlayCustomizer';
 
 // Deteksi URL Backend Server (Otomatis untuk Browser :3333, Vite dev, maupun Tauri Native App)
 const BACKEND_URL =
@@ -194,11 +214,12 @@ const ANIMATION_PRESETS = [
 
 // Pool Simulasi Chat untuk Live Preview
 const PREVIEW_CHAT_POOL = [
-  { user: 'Budi_Santoso', level: 'Lv.25', platform: 'TT', msg: 'Halo bang! Desain Dynamic Island-nya keren banget! 🔥', badgeColor: 'bg-indigo-600' },
-  { user: 'Clarissa_22', level: 'Lv.18', platform: 'TT', msg: 'Semangat live-nya kak, udah aku tap-tap layar ❤️', badgeColor: 'bg-pink-600' },
-  { user: 'Sultan_Reza', level: 'VIP', platform: 'YT', msg: 'Super Chat Rp 50.000 — Gas terus sampai Mythic!', badgeColor: 'bg-amber-500 text-black', isSuper: true },
-  { user: 'Rian_Gamer', level: 'Lv.31', platform: 'TT', msg: 'Wih animasinya mulus banget 60 FPS! 🚀', badgeColor: 'bg-cyan-600' },
-  { user: 'NadiaPutri', level: 'Lv.14', platform: 'YT', msg: 'Salam dari Bandung bang, sehat selalu 🙌', badgeColor: 'bg-rose-600' }
+  { user: 'Budi_Santoso', level: 'Lv.25', platform: 'TT', platKey: 'tiktok', msg: 'Halo bang! Desain Dynamic Island-nya keren banget! 🔥', badgeColor: 'bg-indigo-600' },
+  { user: 'Clarissa_22', level: 'Lv.18', platform: 'TT', platKey: 'tiktok', msg: 'Semangat live-nya kak, udah aku tap-tap layar ❤️', badgeColor: 'bg-pink-600' },
+  { user: 'Sultan_Reza', level: 'VIP', platform: 'YT', platKey: 'youtube', msg: 'Super Chat Rp 50.000 — Gas terus sampai Mythic!', badgeColor: 'bg-amber-500 text-black', isSuper: true },
+  { user: 'KevinTwitchID', level: 'SUB', platform: 'TW', platKey: 'twitch', msg: 'PogChamp! Multi-stream lancar jaya 60 FPS 💜', badgeColor: 'bg-purple-600' },
+  { user: 'Rian_Gamer', level: 'Lv.31', platform: 'TT', platKey: 'tiktok', msg: 'Wih chatnya bisa hilang otomatis setelah beberapa detik! 🚀', badgeColor: 'bg-cyan-600' },
+  { user: 'NadiaPutri', level: 'Lv.14', platform: 'YT', platKey: 'youtube', msg: 'Salam dari Bandung bang, sehat selalu 🙌', badgeColor: 'bg-rose-600' }
 ];
 
 // Pool Simulasi Gift / Follow / Like untuk Live Preview
@@ -308,15 +329,42 @@ const DEFAULT_WIDGETS = [
   },
   {
     id: 'gift_rank',
-    name: 'Top Sultan Leaderboard',
+    name: 'Top Sultan Gift (Coins)',
     cat: 'counters',
     status: false,
     baseUrl: `${OBS_BASE_URL}/overlay/leaderboard`,
     selectedTheme: 'royal-gold',
     scale: 100,
     animation: 'elastic-bounce',
-    recommendedRes: '450 x 500 px',
-    desc: 'Klasemen otomatis Top 3 penyumbang gift terbanyak'
+    topLimit: 5,
+    recommendedRes: '450 x 560 px',
+    desc: 'Klasemen khusus penyumbang Gift Koin TikTok (Pilih Top 3 / 5 / 10)'
+  },
+  {
+    id: 'donation_rank',
+    name: 'Top Donatur Saweran (Rp)',
+    cat: 'counters',
+    status: false,
+    baseUrl: `${OBS_BASE_URL}/overlay/donations-rank`,
+    selectedTheme: 'royal-gold',
+    scale: 100,
+    animation: 'elastic-bounce',
+    topLimit: 5,
+    recommendedRes: '450 x 560 px',
+    desc: 'Klasemen khusus saweran Rupiah: Saweria, Sociabuzz, Trakteer, dll (Top 3 / 5 / 10)'
+  },
+  {
+    id: 'like_rank',
+    name: 'Top Tap-Tap Likes (❤️)',
+    cat: 'counters',
+    status: false,
+    baseUrl: `${OBS_BASE_URL}/overlay/likes-rank`,
+    selectedTheme: 'frosted-glass',
+    scale: 100,
+    animation: 'floating-glass',
+    topLimit: 5,
+    recommendedRes: '450 x 560 px',
+    desc: 'Klasemen khusus penonton paling rajin tap-tap layar (Pilih Top 3 / 5 / 10)'
   }
 ];
 
@@ -335,12 +383,11 @@ function formatTime(ts) {
 
 function normalizeEventToMessage(ev) {
   const isGiftLike = ev.type === 'gift' || ev.type === 'superchat';
+  const g = ev.content?.gift || null;
+  const sc = ev.content?.superchat || null;
   let text = ev.content?.text || '';
-  if (ev.type === 'gift' && ev.content?.gift) {
-    const g = ev.content.gift;
+  if (ev.type === 'gift' && g && !text) {
     text = `Mengirim ${g.count || 1}x ${g.name || 'Gift'} (${(g.diamonds || 0).toLocaleString()} Coins)`;
-  } else if (ev.type === 'superchat' && ev.content?.superchat) {
-    text = `[${ev.content.superchat.amount || 'SuperChat'}] ${text}`;
   }
 
   return {
@@ -348,6 +395,11 @@ function normalizeEventToMessage(ev) {
     platform: ev.platform || 'tiktok',
     type: isGiftLike ? 'gift' : 'chat',
     eventType: ev.type,
+    giftCount: Number(g?.count) || 1,
+    giftName: g?.name || '',
+    diamonds: Number(g?.diamonds) || 0,
+    superchatAmount: sc?.amount || '',
+    providerLabel: ev.providerLabel || '',
     user: ev.user?.nickname || ev.user?.username || 'Penonton',
     text,
     time: formatTime(ev.timestamp),
@@ -366,6 +418,9 @@ export default function App() {
   const [tiktokConnected, setTiktokConnected] = useState(false);
   const [youtubeConnected, setYoutubeConnected] = useState(false);
   const [twitchConnected, setTwitchConnected] = useState(false);
+  const [saweriaConnected, setSaweriaConnected] = useState(false);
+  const [totalDonationsIdr, setTotalDonationsIdr] = useState(0);
+  const [uploadingRuleMedia, setUploadingRuleMedia] = useState(false);
   const [tkConnecting, setTkConnecting] = useState(false);
   const [ytConnecting, setYtConnecting] = useState(false);
   const [twConnecting, setTwConnecting] = useState(false);
@@ -385,18 +440,43 @@ export default function App() {
 
   // Live Chat Filter & Messages
   const [chatFilter, setChatFilter] = useState('all');
+  const [chatPlatFilter, setChatPlatFilter] = useState('all');
   const [chatInput, setChatInput] = useState('');
   const [pinnedMsg, setPinnedMsg] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [activeAlertToast, setActiveAlertToast] = useState(null);
 
-  // Audio & TTS State
+  // Platform Aktif Utama Streamer (Bisa ON/OFF jika tidak memakai semua platform)
+  const [activePlatforms, setActivePlatforms] = useState({
+    tiktok: true,
+    youtube: true,
+    twitch: true
+  });
+  const activePlatformsRef = useRef(activePlatforms);
+  activePlatformsRef.current = activePlatforms;
+
+  const followSubSourcesRef = useRef({
+    tiktokFollow: true,
+    tiktokSub: true,
+    youtubeMembership: true,
+    twitchSub: true
+  });
+
+  // Audio & TTS State (+ Pilihan Platform TT/YT/TW/Saweran ID)
   const [selectedVoice, setSelectedVoice] = useState(
     () => localStorage.getItem('vexora_tts_voice') || 'Gadis (Wanita Lembut)'
   );
   const [isTTSActive, setIsTTSActive] = useState(
     () => localStorage.getItem('vexora_tts_enabled') !== 'false'
   );
+  const [ttsPlatforms, setTtsPlatforms] = useState({
+    tiktok: true,
+    youtube: true,
+    twitch: true,
+    donation: true
+  });
+  const ttsPlatformsRef = useRef(ttsPlatforms);
+  ttsPlatformsRef.current = ttsPlatforms;
   const ttsActiveRef = useRef(isTTSActive);
   const ttsVoiceRef = useRef(selectedVoice);
   useEffect(() => {
@@ -408,17 +488,50 @@ export default function App() {
     localStorage.setItem('vexora_tts_voice', selectedVoice);
   }, [selectedVoice]);
 
-  // Goals & Leaderboard State
+  // Goals & Leaderboard State (3 Kategori Mandiri: Gift Coins, Donasi Rp, & Likes)
   const [coinGoal, setCoinGoal] = useState(1000);
   const [coinCurrent, setCoinCurrent] = useState(0);
+  const [donationGoal, setDonationGoal] = useState(500000);
+  const [donationCurrent, setDonationCurrent] = useState(0);
   const [likeGoal, setLikeGoal] = useState(5000);
   const [likeCurrent, setLikeCurrent] = useState(0);
-  const [leaderboard, setLeaderboard] = useState({ topGifters: [], topLikers: [] });
+  const [leaderboard, setLeaderboard] = useState({ topGifters: [], topDonors: [], topLikers: [] });
+  const [studioLbLimit, setStudioLbLimit] = useState(10);
 
-  // Live Chat Messages State
+  // Live Chat Messages State & Bounded Ring-Buffer Optimization
   const [chatMessages, setChatMessages] = useState([]);
+  const [ecoMode, setEcoMode] = useState(false);
+  const [isWindowVisible, setIsWindowVisible] = useState(
+    () => (typeof document !== 'undefined' ? !document.hidden : true)
+  );
   const seenIdsRef = useRef(new Set());
+  const pendingChatBatchRef = useRef([]);
+  const chatFlushTimerRef = useRef(null);
   const simCounterRef = useRef(0);
+  const soundConfigRef = useRef(null);
+  const streamerAudioCooldownRef = useRef({});
+  const streamerAudioQueueRef = useRef([]);
+  const streamerQueuePlayingRef = useRef(false);
+
+  // Bounded FIFO Set (Maksimal 500 ID terakhir agar tidak memory leak saat live berjam-jam)
+  const rememberSeenId = useCallback((id) => {
+    const set = seenIdsRef.current;
+    if (set.has(id)) return false;
+    if (set.size >= 500) {
+      const oldest = set.values().next().value;
+      set.delete(oldest);
+    }
+    set.add(id);
+    return true;
+  }, []);
+
+  // Pantau visibilitas jendela agar animasi & ping berhenti otomatis saat di-minimize (0% CPU)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisChange = () => setIsWindowVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => document.removeEventListener('visibilitychange', onVisChange);
+  }, []);
 
   // Multi Gift & Video Rules State
   const [giftRules, setGiftRules] = useState([]);
@@ -429,39 +542,64 @@ export default function App() {
     minCoins: 1,
     soundEffect: 'fanfare',
     mediaUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
-    alertText: '{user} mengirim {count}x {gift}!'
+    alertText: '{user} mengirim {count}x {gift}!',
+    platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
   });
 
   // Custom Commands & Moderation State
   const [commands, setCommands] = useState([]);
   const [showAddCmdForm, setShowAddCmdForm] = useState(false);
-  const [newCmd, setNewCmd] = useState({ trigger: '', cooldownSec: 5, response: '' });
+  const [newCmd, setNewCmd] = useState({
+    trigger: '',
+    cooldownSec: 5,
+    response: '',
+    platforms: { tiktok: true, youtube: true, twitch: true }
+  });
   const [bannedWordsText, setBannedWordsText] = useState('kasar, anjing, babi, tolol, spamlink');
   const [fullConfig, setFullConfig] = useState(null);
 
   // Widget Registry State (Overlay Hub)
-  const [widgets, setWidgets] = useState(DEFAULT_WIDGETS);
+  const [widgets, setWidgets] = useState(() =>
+    DEFAULT_WIDGETS.map((w) => ({
+      ...w,
+      platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
+    }))
+  );
 
   // MODAL KUSTOMISASI & LIVE ANIMATION LOOP STATE
   const [customizingWidgetId, setCustomizingWidgetId] = useState(null);
   const [modalTheme, setModalTheme] = useState('dynamic-island');
   const [modalScale, setModalScale] = useState(100);
   const [modalAnimation, setModalAnimation] = useState('spring-island');
+  const [modalTopLimit, setModalTopLimit] = useState(5);
+  const modalTopLimitRef = useRef(5);
+  modalTopLimitRef.current = modalTopLimit;
+  const [modalPlatforms, setModalPlatforms] = useState({
+    tiktok: true,
+    youtube: true,
+    twitch: true,
+    donation: true
+  });
+  const modalPlatformsRef = useRef(modalPlatforms);
+  modalPlatformsRef.current = modalPlatforms;
   const [previewBg, setPreviewBg] = useState('grid');
   const [previewTriggerKey, setPreviewTriggerKey] = useState(0);
   const [autoLoopPreview, setAutoLoopPreview] = useState(true);
   const [previewStep, setPreviewStep] = useState(0);
   const [modalCopied, setModalCopied] = useState(false);
+  const [chatCustomDraft, setChatCustomDraft] = useState(DEFAULT_CHAT_CUSTOM);
+  const chatCustomDraftRef = useRef(chatCustomDraft);
+  chatCustomDraftRef.current = chatCustomDraft;
 
   const activeCustomWidget = widgets.find((w) => w.id === customizingWidgetId);
 
   // Toast Helper
   const toastTimerRef = useRef(null);
-  const triggerSimulatedAlert = (title, subtitle) => {
+  const triggerSimulatedAlert = useCallback((title, subtitle) => {
     setActiveAlertToast({ title, subtitle });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setActiveAlertToast(null), 3200);
-  };
+  }, []);
 
   // Web Speech API TTS Synthesizer
   const speakText = (textToSpeak, force = false) => {
@@ -548,6 +686,10 @@ export default function App() {
         setCoinGoal(Number(cfg.goals.giftGoal.target) || 1000);
         setCoinCurrent(Number(cfg.goals.giftGoal.current) || 0);
       }
+      if (cfg.goals.donationGoal) {
+        setDonationGoal(Number(cfg.goals.donationGoal.target) || 500000);
+        setDonationCurrent(Number(cfg.goals.donationGoal.current) || 0);
+      }
       if (cfg.goals.likeGoal) {
         setLikeGoal(Number(cfg.goals.likeGoal.target) || 5000);
         setLikeCurrent(Number(cfg.goals.likeGoal.current) || 0);
@@ -557,6 +699,34 @@ export default function App() {
     if (cfg.apiKeys?.eulerStream && !eulerApiKey) {
       setEulerApiKey(cfg.apiKeys.eulerStream);
       localStorage.setItem('vexora_euler_api_key', cfg.apiKeys.eulerStream);
+    }
+
+    if (cfg.overlayTheme && typeof cfg.overlayTheme.ecoMode === 'boolean') {
+      setEcoMode(cfg.overlayTheme.ecoMode);
+    }
+
+    if (cfg.activePlatforms) {
+      setActivePlatforms((prev) => ({ ...prev, ...cfg.activePlatforms }));
+    }
+
+    if (cfg.followSubSources) {
+      followSubSourcesRef.current = { ...followSubSourcesRef.current, ...cfg.followSubSources };
+    }
+
+    if (cfg.ttsSettings?.platforms) {
+      setTtsPlatforms((prev) => ({ ...prev, ...cfg.ttsSettings.platforms }));
+    }
+
+    if (cfg.soundNotifications) {
+      soundConfigRef.current = cfg.soundNotifications;
+    }
+
+    if (cfg.chatOverlayCustom) {
+      setChatCustomDraft((prev) => ({
+        ...DEFAULT_CHAT_CUSTOM,
+        ...prev,
+        ...cfg.chatOverlayCustom
+      }));
     }
 
     if (cfg.widgetConfigs) {
@@ -575,6 +745,8 @@ export default function App() {
     setTiktokConnected(Boolean(stats.tiktokConnected));
     setYoutubeConnected(Boolean(stats.youtubeConnected));
     setTwitchConnected(Boolean(stats.twitchConnected));
+    setSaweriaConnected(Boolean(stats.saweriaConnected));
+    setTotalDonationsIdr(Number(stats.totalDonationsIdr) || 0);
     if (stats.tiktokUsername) setTiktokUser((prev) => prev || stats.tiktokUsername);
     if (stats.youtubeTarget) setYtUrl((prev) => prev || stats.youtubeTarget);
     if (stats.twitchChannel) setTwitchChannel((prev) => prev || stats.twitchChannel);
@@ -621,9 +793,9 @@ export default function App() {
         if (data.leaderboard) setLeaderboard(data.leaderboard);
         if (Array.isArray(data.history)) {
           const mapped = data.history
-            .filter((ev) => ['chat', 'gift', 'superchat', 'follow', 'member', 'share', 'host'].includes(ev.type))
+            .filter((ev) => ['chat', 'gift', 'superchat', 'follow', 'subscribe', 'member', 'share', 'host'].includes(ev.type))
             .map((ev) => {
-              seenIdsRef.current.add(ev.id);
+              rememberSeenId(ev.id);
               return normalizeEventToMessage(ev);
             });
           setChatMessages(mapped);
@@ -635,23 +807,36 @@ export default function App() {
 
     hydrateStatus();
 
-    const pingInterval = setInterval(async () => {
-      try {
-        const t0 = performance.now();
-        const r = await fetch(`${BACKEND_URL}/api/ping`);
-        if (r.ok && mounted) {
-          setServerOnline(true);
-          setPingMs(Math.max(1, Math.round(performance.now() - t0)));
-        }
-      } catch (_) {
-        if (mounted) setServerOnline(false);
-      }
-    }, 5000);
-
     const socket = io(BACKEND_URL || window.location.origin, {
       reconnection: true,
       transports: ['websocket', 'polling']
     });
+
+    // Ping ringan lewat WebSocket terbuka setiap 10 detik & otomatis jeda saat window di-minimize
+    const pingInterval = setInterval(() => {
+      if (!mounted || (typeof document !== 'undefined' && document.hidden) || !socket.connected) return;
+      const t0 = performance.now();
+      socket.volatile.emit('ping_check', () => {
+        if (mounted) {
+          setServerOnline(true);
+          setPingMs(Math.max(1, Math.round(performance.now() - t0)));
+        }
+      });
+    }, 10000);
+
+    const enqueueChatUiMessage = (msgObj) => {
+      pendingChatBatchRef.current.push(msgObj);
+      if (chatFlushTimerRef.current) return;
+      chatFlushTimerRef.current = setTimeout(() => {
+        chatFlushTimerRef.current = null;
+        if (!mounted || pendingChatBatchRef.current.length === 0) return;
+        const incoming = pendingChatBatchRef.current.splice(0, pendingChatBatchRef.current.length);
+        setChatMessages((prev) => {
+          const combined = prev.concat(incoming);
+          return combined.length > 150 ? combined.slice(-150) : combined;
+        });
+      }, 100);
+    };
 
     socket.on('connect', () => {
       if (mounted) setServerOnline(true);
@@ -668,30 +853,140 @@ export default function App() {
     socket.on('history_batch', (history) => {
       if (!mounted || !Array.isArray(history)) return;
       const mapped = history
-        .filter((ev) => ['chat', 'gift', 'superchat', 'follow', 'member', 'share', 'host'].includes(ev.type))
+        .filter((ev) => ['chat', 'gift', 'superchat', 'follow', 'subscribe', 'member', 'share', 'host'].includes(ev.type))
         .map((ev) => {
-          seenIdsRef.current.add(ev.id);
+          rememberSeenId(ev.id);
           return normalizeEventToMessage(ev);
         });
       setChatMessages(mapped);
     });
 
+    const isEventPlatAllowed = (rawPlat, settingPlats) => {
+      const p = String(rawPlat || '').toLowerCase();
+      if (!p || p === 'host') return true;
+      const pKey = ['saweria', 'sociabuzz', 'trakteer', 'bagibagi', 'tako', 'karyakarsa', 'donation'].includes(p)
+        ? 'donation'
+        : p;
+      if (['tiktok', 'youtube', 'twitch'].includes(pKey) && activePlatformsRef.current?.[pKey] === false) {
+        return false;
+      }
+      if (settingPlats && settingPlats[pKey] === false) return false;
+      return true;
+    };
+
+    const drainStreamerAudioQueue = async () => {
+      if (streamerQueuePlayingRef.current) return;
+      streamerQueuePlayingRef.current = true;
+      while (mounted && streamerAudioQueueRef.current.length > 0) {
+        const nextItem = streamerAudioQueueRef.current.shift();
+        await playStudioSoundSource(nextItem.sound, nextItem.volume, nextItem.sinkId, BACKEND_URL);
+      }
+      streamerQueuePlayingRef.current = false;
+    };
+
+    const handleStreamerPrivateAudio = (ev) => {
+      const eventKeyMap = {
+        member: 'join',
+        share: 'share',
+        chat: 'chat',
+        follow: 'follow',
+        subscribe: 'subscribe',
+        gift: 'gift',
+        superchat: 'gift'
+      };
+      const key = eventKeyMap[ev.type];
+      if (!key) return;
+
+      // Cek sumber mandiri Follow / Subscribe
+      if (ev.type === 'follow' || ev.type === 'subscribe') {
+        const src =
+          ev.subSource ||
+          (ev.type === 'follow'
+            ? 'tiktok_follow'
+            : ev.platform === 'youtube'
+              ? 'youtube_membership'
+              : ev.platform === 'twitch'
+                ? 'twitch_sub'
+                : 'tiktok_sub');
+        const fsCfg = followSubSourcesRef.current || {};
+        if (src === 'tiktok_follow' && fsCfg.tiktokFollow === false) return;
+        if (src === 'tiktok_sub' && fsCfg.tiktokSub === false) return;
+        if (src === 'youtube_membership' && fsCfg.youtubeMembership === false) return;
+        if (src === 'twitch_sub' && fsCfg.twitchSub === false) return;
+      }
+
+      if (ev.type === 'share' && isEventPlatAllowed(ev.platform, null)) {
+        const sharer = ev.user?.nickname || ev.user?.username || 'Penonton';
+        triggerSimulatedAlert(
+          '🔄 Penonton Bantu Share!',
+          `${sharer} baru saja membagikan Live — yuk sapa & ucapkan terima kasih!`
+        );
+      }
+
+      const sCfg = soundConfigRef.current;
+      const evCfg = sCfg?.events?.[key];
+      if (!evCfg || !evCfg.enabled) return;
+      if (!isEventPlatAllowed(ev.platform, evCfg.platforms)) return;
+
+      // Hanya putar di Studio jika target adalah 'streamer' (Privat) atau 'both' (Keduanya)
+      if (evCfg.target !== 'streamer' && evCfg.target !== 'both') return;
+
+      const sinkId = sCfg?.streamerDeviceId || 'default';
+      if (key === 'follow' || key === 'subscribe' || key === 'gift' || evCfg.queue) {
+        streamerAudioQueueRef.current.push({
+          sound: evCfg.sound || 'chime',
+          volume: evCfg.volume ?? 85,
+          sinkId
+        });
+        drainStreamerAudioQueue();
+        return;
+      }
+
+      const cdMs = Math.max(0, Number(evCfg.cooldownSec) || 0) * 1000;
+      if (cdMs > 0) {
+        const now = Date.now();
+        const last = streamerAudioCooldownRef.current[key] || 0;
+        if (now - last < cdMs) return;
+        streamerAudioCooldownRef.current[key] = now;
+      }
+      playStudioSoundSource(evCfg.sound || 'chime', evCfg.volume ?? 80, sinkId, BACKEND_URL);
+    };
+
     socket.on('stream_event', (ev) => {
       if (!mounted || !ev || !ev.id) return;
-      if (seenIdsRef.current.has(ev.id)) return;
-      seenIdsRef.current.add(ev.id);
+      if (!rememberSeenId(ev.id)) return;
 
       if (ev.type === 'like') {
         setTotalLikes((prev) => prev + (Number(ev.content?.likeCount) || 1));
       }
 
-      if (['chat', 'gift', 'superchat', 'follow', 'member', 'share', 'host'].includes(ev.type)) {
-        const msgObj = normalizeEventToMessage(ev);
-        setChatMessages((prev) => [...prev.slice(-149), msgObj]);
+      handleStreamerPrivateAudio(ev);
 
-        if (ttsActiveRef.current && ['chat', 'gift', 'superchat'].includes(ev.type)) {
-          const platLabel = ev.platform === 'tiktok' ? 'TikTok' : ev.platform === 'youtube' ? 'YouTube' : 'Host';
-          speakText(`${msgObj.user} dari ${platLabel}: ${msgObj.text}`);
+      if (['chat', 'gift', 'superchat', 'follow', 'subscribe', 'member', 'share', 'host'].includes(ev.type)) {
+        const msgObj = normalizeEventToMessage(ev);
+        enqueueChatUiMessage(msgObj);
+
+        if (
+          ttsActiveRef.current &&
+          ['chat', 'gift', 'superchat'].includes(ev.type) &&
+          isEventPlatAllowed(ev.platform, ttsPlatformsRef.current)
+        ) {
+          if (ev.isLocalDonation) {
+            const pName = ev.providerLabel || ev.platform;
+            speakText(
+              `${msgObj.user} sawer ${msgObj.superchatAmount} lewat ${pName}: ${msgObj.text}`
+            );
+          } else {
+            const platLabel =
+              ev.platform === 'tiktok'
+                ? 'TikTok'
+                : ev.platform === 'youtube'
+                  ? 'YouTube'
+                  : ev.platform === 'twitch'
+                    ? 'Twitch'
+                    : 'Host';
+            speakText(`${msgObj.user} dari ${platLabel}: ${msgObj.text}`);
+          }
         }
       }
     });
@@ -709,6 +1004,10 @@ export default function App() {
       if (goals.giftGoal) {
         setCoinGoal(Number(goals.giftGoal.target) || 1000);
         setCoinCurrent(Number(goals.giftGoal.current) || 0);
+      }
+      if (goals.donationGoal) {
+        setDonationGoal(Number(goals.donationGoal.target) || 500000);
+        setDonationCurrent(Number(goals.donationGoal.current) || 0);
       }
       if (goals.likeGoal) {
         setLikeGoal(Number(goals.likeGoal.target) || 5000);
@@ -732,31 +1031,49 @@ export default function App() {
     return () => {
       mounted = false;
       clearInterval(pingInterval);
+      if (chatFlushTimerRef.current) {
+        clearTimeout(chatFlushTimerRef.current);
+        chatFlushTimerRef.current = null;
+      }
       socket.disconnect();
     };
-  }, []);
+  }, [rememberSeenId]);
 
-  // Auto-Looping Live Demo Effect saat Modal Kustomisasi dibuka
+  // Auto-Looping Live Demo Effect saat Modal Kustomisasi dibuka (Berhenti otomatis jika window tersembunyi)
   useEffect(() => {
-    if (!customizingWidgetId || !autoLoopPreview) return;
+    if (!customizingWidgetId || !autoLoopPreview || !isWindowVisible) return;
     const timer = setInterval(() => {
       setPreviewStep((prev) => prev + 1);
       setPreviewTriggerKey((prev) => prev + 1);
     }, 3000);
     return () => clearInterval(timer);
-  }, [customizingWidgetId, autoLoopPreview]);
+  }, [customizingWidgetId, autoLoopPreview, isWindowVisible]);
 
   // Buka Modal Kustomisasi
-  const openCustomizeModal = (widget) => {
+  const openCustomizeModal = useCallback((widget) => {
     setCustomizingWidgetId(widget.id);
     setModalTheme(widget.selectedTheme || 'dynamic-island');
     setModalScale(widget.scale || 100);
     setModalAnimation(widget.animation || 'spring-island');
+    setModalTopLimit([3, 5, 10].includes(Number(widget.topLimit)) ? Number(widget.topLimit) : 5);
+    setModalPlatforms({
+      tiktok: true,
+      youtube: true,
+      twitch: true,
+      donation: true,
+      ...(widget.platforms || {})
+    });
+    if (widget.id === 'chat_box' && fullConfig?.chatOverlayCustom) {
+      setChatCustomDraft({
+        ...DEFAULT_CHAT_CUSTOM,
+        ...fullConfig.chatOverlayCustom
+      });
+    }
     setModalCopied(false);
     setAutoLoopPreview(true);
     setPreviewStep(0);
     setPreviewTriggerKey((prev) => prev + 1);
-  };
+  }, [fullConfig]);
 
   // Manual Trigger Event di Preview Stage
   const handleManualPreviewTrigger = () => {
@@ -765,12 +1082,15 @@ export default function App() {
   };
 
   // Kirim Test Event Nyata ke OBS untuk Widget & Tema Apapun
-  const handleTestOverlayInObs = async (widget, customTheme, customAnim, customScale) => {
+  const previewStepRef = useRef(0);
+  previewStepRef.current = previewStep;
+
+  const handleTestOverlayInObs = useCallback(async (widget, customTheme, customAnim, customScale) => {
     if (!widget) return;
     const themeToUse = customTheme || widget.selectedTheme;
     const animToUse = customAnim || widget.animation;
     const scaleToUse = customScale || widget.scale;
-    const sampleChat = PREVIEW_CHAT_POOL[(previewStep + 1) % PREVIEW_CHAT_POOL.length];
+    const sampleChat = PREVIEW_CHAT_POOL[(previewStepRef.current + 1) % PREVIEW_CHAT_POOL.length];
 
     try {
       if (widget.id === 'spotlight_pin') {
@@ -799,12 +1119,34 @@ export default function App() {
           text: sampleChat.msg
         };
 
+        if (widget.id === 'chat_box') {
+          customPayload.fadeSec = chatCustomDraftRef.current?.fadeOutSec ?? 15;
+          if (chatCustomDraftRef.current?.enabled) {
+            customPayload.chatCustom = chatCustomDraftRef.current;
+          }
+        }
+
+        const effPlats = modalPlatformsRef.current || widget.platforms || { tiktok: true, youtube: true, twitch: true };
+        customPayload.platforms = effPlats;
+
+        let simPlatform = effPlats.tiktok !== false
+          ? 'tiktok'
+          : effPlats.youtube !== false
+            ? 'youtube'
+            : 'twitch';
+        if (['gift_rank', 'donation_rank', 'like_rank'].includes(widget.id)) {
+          customPayload.topLimit = modalTopLimitRef.current || widget.topLimit || 5;
+        }
+
         if (widget.id === 'gift_alert' || widget.id === 'goal_bar' || widget.id === 'gift_rank') {
           type = 'gift';
           customPayload.isBig = widget.id === 'gift_alert';
+        } else if (widget.id === 'donation_rank') {
+          simPlatform = 'saweria';
+          type = 'superchat';
         } else if (widget.id === 'follow_alert') {
           type = 'follow';
-        } else if (widget.id === 'like_float') {
+        } else if (widget.id === 'like_float' || widget.id === 'like_rank') {
           type = 'like';
         } else if (widget.id === 'viewer_hud') {
           type = 'member';
@@ -814,7 +1156,7 @@ export default function App() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            platform: 'tiktok',
+            platform: simPlatform,
             type,
             custom: customPayload
           })
@@ -828,67 +1170,182 @@ export default function App() {
     } catch (_) {
       triggerSimulatedAlert('Gagal Mengirim Test ke OBS', 'Pastikan server lokal port 3333 sedang berjalan.');
     }
-  };
+  }, [triggerSimulatedAlert]);
 
   // Helper Copy ke Clipboard
-  const handleCopy = (text, id) => {
+  const handleCopy = useCallback((text, id) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).catch(() => { });
     }
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
-  };
+  }, []);
+
+  // Toggle Mode Hemat GPU (Eco Gaming Mode) di OBS & Studio
+  const handleToggleEcoMode = useCallback(async () => {
+    const nextEco = !ecoMode;
+    setEcoMode(nextEco);
+    try {
+      await fetch(`${BACKEND_URL}/api/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          overlayTheme: { ecoMode: nextEco }
+        })
+      });
+      triggerSimulatedAlert(
+        nextEco ? 'Eco Gaming Mode: AKTIF' : 'Eco Gaming Mode: MATI',
+        nextEco
+          ? 'Efek blur berat dimatikan & partikel OBS dibatasi agar FPS game maksimal.'
+          : 'Efek visual glassmorphism penuh diaktifkan kembali di OBS.'
+      );
+    } catch (_) { }
+  }, [ecoMode]);
+
+  // Reset Klasemen Leaderboard (Mendukung per kategori: 'all' | 'gifts' | 'donations' | 'likes')
+  const handleResetLeaderboard = useCallback(async (category = 'all') => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/leaderboard/reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (data.leaderboard) setLeaderboard(data.leaderboard);
+        const catNames = {
+          gifts: 'Top Sultan Gift (Coins)',
+          donations: 'Top Donatur Saweran (Rp)',
+          likes: 'Top Tap-Tap Likes',
+          all: 'Semua Leaderboard (Gift, Saweran & Likes)'
+        };
+        triggerSimulatedAlert('Klasemen Direset', `${catNames[category] || catNames.all} telah dikosongkan.`);
+      }
+    } catch (_) { }
+  }, []);
 
   // Persist Widget Configs ke Backend
-  const syncWidgetsToBackend = async (updatedWidgets) => {
+  const syncWidgetsToBackend = useCallback(async (updatedWidgets, extraConfig = {}) => {
     const widgetConfigs = {};
     updatedWidgets.forEach((w) => {
       widgetConfigs[w.id] = {
         status: w.status,
         selectedTheme: w.selectedTheme,
         scale: w.scale,
-        animation: w.animation
+        animation: w.animation,
+        platforms: w.platforms || { tiktok: true, youtube: true, twitch: true, donation: true },
+        ...(w.topLimit ? { topLimit: w.topLimit } : {})
       };
     });
 
     try {
-      await fetch(`${BACKEND_URL}/api/config`, {
+      const res = await fetch(`${BACKEND_URL}/api/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ widgetConfigs })
+        body: JSON.stringify({ widgetConfigs, ...extraConfig })
       });
+      const data = await res.json();
+      if (data.ok && data.config) {
+        applyConfigFromServer(data.config);
+      }
     } catch (_) { }
-  };
+  }, []);
 
-  // Toggle Status Aktif Widget
-  const toggleWidget = (id) => {
-    setWidgets((prev) => {
-      const next = prev.map((w) => (w.id === id ? { ...w, status: !w.status } : w));
-      syncWidgetsToBackend(next);
-      return next;
-    });
-  };
-
-  // Susun URL Dinamis untuk OBS Browser Source
-  const getDynamicObsUrl = (widget, theme = modalTheme, scale = modalScale, anim = modalAnimation) => {
-    if (!widget) return '';
-    return `${widget.baseUrl}?theme=${theme}&scale=${scale}&anim=${anim}`;
-  };
-
-  // Simpan & Salin Link dari Modal Kustomisasi
-  const handleApplyAndCopyModal = () => {
-    if (!activeCustomWidget) return;
+  // Terapkan pilihan Top 3 / 5 / 10 sekaligus ke ketiga widget Leaderboard OBS
+  const handleApplyLimitToObsWidgets = useCallback((limitVal) => {
+    setStudioLbLimit(limitVal);
     setWidgets((prev) => {
       const next = prev.map((w) =>
-        w.id === activeCustomWidget.id
-          ? { ...w, selectedTheme: modalTheme, scale: modalScale, animation: modalAnimation, status: true }
+        ['gift_rank', 'donation_rank', 'like_rank'].includes(w.id)
+          ? { ...w, topLimit: limitVal }
           : w
       );
       syncWidgetsToBackend(next);
       return next;
     });
+    triggerSimulatedAlert(
+      `Mode Top ${limitVal} Diaktifkan`,
+      `Studio & ketiga widget Leaderboard OBS kini menampilkan Top ${limitVal}.`
+    );
+  }, [syncWidgetsToBackend]);
 
-    const url = getDynamicObsUrl(activeCustomWidget, modalTheme, modalScale, modalAnimation);
+  // Toggle Status Aktif Widget
+  const toggleWidget = useCallback((id) => {
+    setWidgets((prev) => {
+      const next = prev.map((w) => (w.id === id ? { ...w, status: !w.status } : w));
+      syncWidgetsToBackend(next);
+      return next;
+    });
+  }, [syncWidgetsToBackend]);
+
+  // Susun URL Dinamis untuk OBS Browser Source
+  const getDynamicObsUrl = useCallback(
+    (
+      widget,
+      theme = modalTheme,
+      scale = modalScale,
+      anim = modalAnimation,
+      topLim = modalTopLimit,
+      plats = null,
+      fadeOverride = null
+    ) => {
+      if (!widget) return '';
+      const isLb = ['gift_rank', 'donation_rank', 'like_rank'].includes(widget.id);
+      const limitParam = isLb ? `&limit=${topLim || widget.topLimit || 5}` : '';
+      const resolvedPlats = plats || (widget.id === customizingWidgetId ? modalPlatforms : widget.platforms) || {};
+      const activeList = ['tiktok', 'youtube', 'twitch'].filter((k) => resolvedPlats[k] !== false);
+      const platsParam = activeList.length < 3 ? `&plats=${activeList.join(',') || 'none'}` : '';
+      const resolvedFade =
+        widget.id === 'chat_box'
+          ? fadeOverride !== null
+            ? fadeOverride
+            : widget.id === customizingWidgetId
+              ? chatCustomDraft?.fadeOutSec ?? 15
+              : fullConfig?.chatOverlayCustom?.fadeOutSec ?? 15
+          : null;
+      const fadeParam = widget.id === 'chat_box' ? `&fade=${resolvedFade}` : '';
+      return `${widget.baseUrl}?theme=${theme}&scale=${scale}&anim=${anim}${limitParam}${fadeParam}${platsParam}${ecoMode ? '&eco=1' : ''}`;
+    },
+    [modalTheme, modalScale, modalAnimation, modalTopLimit, modalPlatforms, customizingWidgetId, chatCustomDraft, fullConfig, ecoMode]
+  );
+
+  // Simpan & Salin Link dari Modal Kustomisasi
+  const handleApplyAndCopyModal = () => {
+    if (!activeCustomWidget) return;
+    const isLb = ['gift_rank', 'donation_rank', 'like_rank'].includes(activeCustomWidget.id);
+    const extraPayload =
+      activeCustomWidget.id === 'chat_box'
+        ? {
+            chatOverlayCustom: {
+              ...chatCustomDraft,
+              platforms: {
+                tiktok: modalPlatforms.tiktok !== false,
+                youtube: modalPlatforms.youtube !== false,
+                twitch: modalPlatforms.twitch !== false
+              }
+            }
+          }
+        : {};
+
+    setWidgets((prev) => {
+      const next = prev.map((w) =>
+        w.id === activeCustomWidget.id
+          ? {
+              ...w,
+              selectedTheme: modalTheme,
+              scale: modalScale,
+              animation: modalAnimation,
+              platforms: modalPlatforms,
+              ...(isLb ? { topLimit: modalTopLimit } : {}),
+              status: true
+            }
+          : w
+      );
+      syncWidgetsToBackend(next, extraPayload);
+      return next;
+    });
+
+    const url = getDynamicObsUrl(activeCustomWidget, modalTheme, modalScale, modalAnimation, modalTopLimit, modalPlatforms);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).catch(() => { });
     }
@@ -1096,7 +1553,7 @@ export default function App() {
   };
 
   // Pin & Unpin Komentar ke OBS Spotlight
-  const handlePinMessage = async (msg) => {
+  const handlePinMessage = useCallback(async (msg) => {
     const eventPayload = msg.rawEvent || {
       id: `pin_${msg.id}`,
       platform: msg.platform,
@@ -1113,7 +1570,7 @@ export default function App() {
         body: JSON.stringify({ event: eventPayload, duration: 45 })
       });
     } catch (_) { }
-  };
+  }, []);
 
   const handleUnpin = async () => {
     setPinnedMsg(null);
@@ -1140,6 +1597,107 @@ export default function App() {
     }
   };
 
+  // Simpan Partial Config (Sound, Media Alert, Konfigurasi Donasi) ke Backend
+  const handleSavePartialConfig = useCallback(async (partialPayload) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(partialPayload)
+      });
+      const data = await res.json();
+      if (data.ok && data.config) {
+        applyConfigFromServer(data.config);
+      }
+    } catch (_) { }
+  }, []);
+
+  const handleRuleMediaUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingRuleMedia(true);
+    try {
+      const data = await uploadLocalAsset(BACKEND_URL, 'media', file);
+      if (data.ok && data.item?.url) {
+        setNewRule((prev) => ({ ...prev, mediaUrl: data.item.url }));
+        triggerSimulatedAlert('Media Diupload!', `${data.item.name} siap dipakai pada aturan gift ini.`);
+      } else {
+        triggerSimulatedAlert('Gagal Upload', data.message || 'Gunakan .gif, .webm, atau .mp4.');
+      }
+    } catch (_) {
+      triggerSimulatedAlert('Error Upload', 'Pastikan ukuran file di bawah 45MB.');
+    }
+    setUploadingRuleMedia(false);
+  };
+
+  const handleUpdateActivePlatforms = useCallback(async (nextActivePlats) => {
+    setActivePlatforms(nextActivePlats);
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activePlatforms: nextActivePlats })
+      });
+      const data = await res.json();
+      if (data.ok && data.config) applyConfigFromServer(data.config);
+      triggerSimulatedAlert(
+        'Platform Streaming Diperbarui',
+        'Hanya platform yang ON yang akan ditampilkan di Viewer Counter & Overlay.'
+      );
+    } catch (_) {}
+  }, [triggerSimulatedAlert]);
+
+  const handleUpdateTtsPlatforms = useCallback(async (nextTtsPlats) => {
+    setTtsPlatforms(nextTtsPlats);
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ttsSettings: {
+            ...(fullConfig?.ttsSettings || { enabled: isTTSActive, voice: selectedVoice }),
+            platforms: nextTtsPlats
+          }
+        })
+      });
+      const data = await res.json();
+      if (data.ok && data.config) applyConfigFromServer(data.config);
+    } catch (_) {}
+  }, [fullConfig, isTTSActive, selectedVoice]);
+
+  const handleUpdateRulePlatforms = useCallback(async (ruleId, nextPlats) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/rules/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ruleId, platforms: nextPlats })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setGiftRules((prev) =>
+          prev.map((r) => (r.id === ruleId ? { ...r, raw: { ...r.raw, platforms: nextPlats } } : r))
+        );
+      }
+    } catch (_) {}
+  }, []);
+
+  const handleUpdateCommandPlatforms = useCallback(async (cmdId, nextPlats) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/commands/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: cmdId, platforms: nextPlats })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setCommands((prev) =>
+          prev.map((c) => (c.id === cmdId ? { ...c, raw: { ...c.raw, platforms: nextPlats } } : c))
+        );
+      }
+    } catch (_) {}
+  }, []);
+
   // CRUD Multi Gift Rules
   const handleAddRule = async (e) => {
     e.preventDefault();
@@ -1158,7 +1716,8 @@ export default function App() {
           soundEffect: newRule.soundEffect || 'fanfare',
           mediaUrl: newRule.mediaUrl.trim(),
           alertText: newRule.alertText.trim(),
-          duration: 5
+          duration: 5,
+          platforms: newRule.platforms
         })
       });
       const data = await res.json();
@@ -1170,7 +1729,8 @@ export default function App() {
           minCoins: 1,
           soundEffect: 'fanfare',
           mediaUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
-          alertText: '{user} mengirim {count}x {gift}!'
+          alertText: '{user} mengirim {count}x {gift}!',
+          platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
         });
         triggerSimulatedAlert('Aturan Disimpan', 'Aturan multi-gift baru aktif di OBS.');
       }
@@ -1207,9 +1767,14 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, target: Number(targetVal) })
       });
+      const labelMap = {
+        giftGoal: 'Target Koin Gift Disimpan',
+        donationGoal: 'Target Donasi Saweran Disimpan',
+        likeGoal: 'Target Likes Disimpan'
+      };
       triggerSimulatedAlert(
-        type === 'giftGoal' ? 'Target Koin Disimpan' : 'Target Likes Disimpan',
-        `Target baru ${Number(targetVal).toLocaleString()} telah dikirim ke OBS.`
+        labelMap[type] || 'Target Disimpan',
+        `Target baru ${type === 'donationGoal' ? 'Rp ' : ''}${Number(targetVal).toLocaleString('id-ID')} telah dikirim ke OBS.`
       );
     } catch (_) { }
   };
@@ -1226,13 +1791,19 @@ export default function App() {
           trigger: newCmd.trigger.trim(),
           response: newCmd.response.trim(),
           cooldownSec: Number(newCmd.cooldownSec) || 5,
-          actionType: 'banner'
+          actionType: 'banner',
+          platforms: newCmd.platforms
         })
       });
       const data = await res.json();
       if (data.ok) {
         setShowAddCmdForm(false);
-        setNewCmd({ trigger: '', cooldownSec: 5, response: '' });
+        setNewCmd({
+          trigger: '',
+          cooldownSec: 5,
+          response: '',
+          platforms: { tiktok: true, youtube: true, twitch: true }
+        });
         triggerSimulatedAlert('Command Ditambahkan', 'Perintah chat otomatis siap dipakai.');
       }
     } catch (_) { }
@@ -1297,8 +1868,24 @@ export default function App() {
     };
 
     if (['chat_box', 'dock_chat', 'spotlight_pin'].includes(activeCustomWidget.id)) {
+      if (activeCustomWidget.id === 'chat_box' && chatCustomDraft?.enabled) {
+        return (
+          <ChatCustomLiveStage
+            chatCustom={chatCustomDraft}
+            scale={modalScale}
+            animClass={animClass}
+            previewStep={previewStep}
+            previewTriggerKey={previewTriggerKey}
+            platforms={modalPlatforms}
+          />
+        );
+      }
+
+      const filteredPreviewPool = PREVIEW_CHAT_POOL.filter((item) => modalPlatforms?.[item.platKey] !== false);
+      const chatPool = filteredPreviewPool.length > 0 ? filteredPreviewPool : PREVIEW_CHAT_POOL.slice(0, 1);
+
       if (activeCustomWidget.id === 'spotlight_pin') {
-        const spotlightItem = PREVIEW_CHAT_POOL[previewStep % PREVIEW_CHAT_POOL.length];
+        const spotlightItem = chatPool[previewStep % chatPool.length];
         return (
           <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-md w-full px-4">
             <div key={previewTriggerKey} className={`${animClass} space-y-2`}>
@@ -1337,11 +1924,11 @@ export default function App() {
         );
       }
 
-      const firstChat = PREVIEW_CHAT_POOL[previewStep % PREVIEW_CHAT_POOL.length];
-      const secondChat = PREVIEW_CHAT_POOL[(previewStep + 1) % PREVIEW_CHAT_POOL.length];
+      const firstChat = chatPool[previewStep % chatPool.length];
+      const secondChat = chatPool[(previewStep + 1) % chatPool.length];
 
       if (modalTheme === 'popup-card') {
-        const activePopChat = PREVIEW_CHAT_POOL[previewStep % PREVIEW_CHAT_POOL.length];
+        const activePopChat = chatPool[previewStep % chatPool.length];
         return (
           <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-md w-full px-4">
             <div
@@ -1514,6 +2101,9 @@ export default function App() {
       const ytCount = youtubeViewers > 0 ? youtubeViewers : 240 + (previewStep % 5) * 6;
       const twCount = twitchViewers > 0 ? twitchViewers : 185 + (previewStep % 7) * 9;
       const ttTotalVisits = tiktokTotalVisits > 0 ? tiktokTotalVisits : 3420 + (previewStep * 13);
+      const showTk = modalPlatforms?.tiktok !== false;
+      const showYt = modalPlatforms?.youtube !== false;
+      const showTw = modalPlatforms?.twitch !== false;
 
       return (
         <div style={{ transform: `scale(${modalScale / 100})` }}>
@@ -1522,79 +2112,126 @@ export default function App() {
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
               <span className="text-xs font-extrabold tracking-wide uppercase">LIVE</span>
             </div>
-            <div className="h-4 w-px bg-white/20" />
-            <div className="flex items-center gap-1.5 text-xs font-bold">
-              <span className="text-pink-400">TikTok:</span>
-              <span className="font-mono text-white transition-all">{ttCount.toLocaleString()}</span>
-            </div>
-            {modalTheme === 'viewer-visits' && (
+            {showTk && (
               <>
-                <div className="h-4 w-px bg-emerald-400/30" />
+                <div className="h-4 w-px bg-white/20" />
                 <div className="flex items-center gap-1.5 text-xs font-bold">
-                  <span className="text-emerald-300">👁️ Total Mampir:</span>
-                  <span className="font-mono text-emerald-400 font-extrabold transition-all">{ttTotalVisits.toLocaleString()}</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono animate-pulse">+1</span>
+                  <span className="text-pink-400">TikTok:</span>
+                  <span className="font-mono text-white transition-all">{ttCount.toLocaleString()}</span>
+                </div>
+                {modalTheme === 'viewer-visits' && (
+                  <>
+                    <div className="h-4 w-px bg-emerald-400/30" />
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <span className="text-emerald-300">👁️ Total Mampir:</span>
+                      <span className="font-mono text-emerald-400 font-extrabold transition-all">{ttTotalVisits.toLocaleString()}</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono animate-pulse">+1</span>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {showYt && (
+              <>
+                <div className="h-4 w-px bg-white/20" />
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <span className="text-rose-400">YouTube:</span>
+                  <span className="font-mono text-white transition-all">{ytCount.toLocaleString()}</span>
                 </div>
               </>
             )}
-            <div className="h-4 w-px bg-white/20" />
-            <div className="flex items-center gap-1.5 text-xs font-bold">
-              <span className="text-rose-400">YouTube:</span>
-              <span className="font-mono text-white transition-all">{ytCount.toLocaleString()}</span>
-            </div>
-            <div className="h-4 w-px bg-white/20" />
-            <div className="flex items-center gap-1.5 text-xs font-bold">
-              <span className="text-purple-400">Twitch:</span>
-              <span className="font-mono text-white transition-all">{twCount.toLocaleString()}</span>
-            </div>
+            {showTw && (
+              <>
+                <div className="h-4 w-px bg-white/20" />
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <span className="text-purple-400">Twitch:</span>
+                  <span className="font-mono text-white transition-all">{twCount.toLocaleString()}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       );
     }
 
-    // Leaderboard Preview dengan Rank Overtake Animation
-    const topSultanCoins = 1500 + (previewStep % 6) * 250;
-    const isSwapped = previewStep % 2 === 1;
-    const leaderboardRows = isSwapped
-      ? [
-        { rank: '1', name: 'Clarissa_22', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
-        { rank: '2', name: 'Sultan_Reza', val: '1,500 🪙', isNewTop: false },
-        { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
-      ]
-      : [
-        { rank: '1', name: 'Sultan_Reza', val: `${topSultanCoins.toLocaleString()} 🪙`, isNewTop: true },
-        { rank: '2', name: 'Clarissa_22', val: '1,320 🪙', isNewTop: false },
-        { rank: '3', name: 'Dimas_Stream', val: '450 🪙', isNewTop: false }
-      ];
+    // Leaderboard Preview (Mendukung Gift Coins, Donasi Rp, & Likes + Pilihan Top 3 / 5 / 10)
+    const isDonationLb = activeCustomWidget.id === 'donation_rank';
+    const isLikeLb = activeCustomWidget.id === 'like_rank';
+    const basePoolNames = [
+      'Sultan_Reza', 'Clarissa_22', 'Dimas_Stream', 'KevinTwitchID', 'NadiaPutri',
+      'Budi_Santoso', 'Rian_Gamer', 'Fajar_Nugraha', 'Rina_Melati', 'Putra_ID'
+    ];
+    const previewRows = basePoolNames.slice(0, modalTopLimit).map((nm, idx) => {
+      const bump = idx === 0 ? (previewStep % 5) * (isDonationLb ? 25000 : 120) : 0;
+      const valStr = isDonationLb
+        ? `Rp ${(Math.max(10000, (10 - idx) * 50000) + bump).toLocaleString('id-ID')}`
+        : isLikeLb
+          ? `${(Math.max(150, (10 - idx) * 420) + bump).toLocaleString('id-ID')} ❤️`
+          : `${(Math.max(50, (10 - idx) * 250) + bump).toLocaleString('id-ID')} 🪙`;
+      return {
+        rank: String(idx + 1),
+        name: idx === 0 && previewStep % 2 === 1 ? 'Clarissa_22' : idx === 1 && previewStep % 2 === 1 ? 'Sultan_Reza' : nm,
+        val: valStr,
+        isNewTop: idx === 0
+      };
+    });
 
     return (
-      <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-sm w-full px-4">
-        <div key={previewTriggerKey} className={`${getThemeClasses()} ${animClass} space-y-2.5`}>
+      <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-sm w-full px-4 max-h-full overflow-y-auto">
+        <div key={previewTriggerKey} className={`${getThemeClasses()} ${animClass} space-y-2`}>
           <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider border-b border-white/15 pb-2">
             <div className="flex items-center gap-2">
-              <Crown className="w-4 h-4 text-amber-400 anim-idle-bob" />
-              <span>Top 3 Sultan Hari Ini</span>
+              {isLikeLb ? (
+                <Heart className="w-4 h-4 text-pink-400 anim-idle-bob" />
+              ) : (
+                <Crown className={`w-4 h-4 ${isDonationLb ? 'text-emerald-400' : 'text-amber-400'} anim-idle-bob`} />
+              )}
+              <span>
+                {isDonationLb
+                  ? `Top ${modalTopLimit} Donatur Saweran`
+                  : isLikeLb
+                    ? `Top ${modalTopLimit} Tap-Tap Likes`
+                    : `Top ${modalTopLimit} Sultan Gift`}
+              </span>
             </div>
-            <span className="text-[9px] font-mono text-emerald-400 animate-pulse">LIVE RANK</span>
+            <span className="text-[9px] font-mono text-emerald-400 animate-pulse">
+              {isDonationLb ? 'IDR' : isLikeLb ? 'LIKES' : 'COINS'}
+            </span>
           </div>
-          {leaderboardRows.map((r) => (
-            <div
-              key={r.name}
-              className={`flex items-center justify-between text-xs px-2 py-1 rounded-lg transition-all duration-500 ${r.isNewTop ? 'bg-amber-400/15 border border-amber-400/30' : ''
+          <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+            {previewRows.map((r) => (
+              <div
+                key={`${r.rank}-${r.name}`}
+                className={`flex items-center justify-between text-xs px-2 py-1 rounded-lg transition-all duration-500 ${
+                  r.isNewTop ? 'bg-amber-400/15 border border-amber-400/30' : ''
                 }`}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={`w-5 h-5 rounded-full font-bold flex items-center justify-center text-[10px] ${r.rank === '1' ? 'bg-amber-400 text-black' : 'bg-white/10 text-slate-200'
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-5 h-5 rounded-full font-bold flex items-center justify-center text-[10px] ${
+                      r.rank === '1'
+                        ? 'bg-amber-400 text-black'
+                        : r.rank === '2'
+                          ? 'bg-slate-300 text-slate-900'
+                          : r.rank === '3'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-white/10 text-slate-200'
                     }`}
+                  >
+                    #{r.rank}
+                  </span>
+                  <span className="font-semibold">{r.name}</span>
+                </div>
+                <span
+                  className={`font-mono font-bold ${
+                    isDonationLb ? 'text-emerald-300' : isLikeLb ? 'text-pink-300' : 'text-amber-300'
+                  }`}
                 >
-                  #{r.rank}
+                  {r.val}
                 </span>
-                <span className="font-semibold">{r.name}</span>
               </div>
-              <span className="font-mono font-bold text-amber-300">{r.val}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -1638,8 +2275,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab('engine')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'engine'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1652,8 +2289,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab('widgets')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'widgets'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1668,8 +2305,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab('chat')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'chat'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1682,10 +2319,45 @@ export default function App() {
             </button>
 
             <button
+              onClick={() => setActiveTab('sounds')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'sounds'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Headphones className="w-4 h-4" />
+                <span>Suara &amp; Media Alert</span>
+              </div>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold">
+                PRIVAT
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('donations')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'donations'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Crown className="w-4 h-4" />
+                <span>Donasi Indonesia</span>
+              </div>
+              <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold border ${saweriaConnected
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                }`}>
+                {saweriaConnected ? 'LIVE' : 'ID'}
+              </span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('rules')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'rules'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1698,8 +2370,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab('goals')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'goals'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1711,8 +2383,8 @@ export default function App() {
             <button
               onClick={() => setActiveTab('moderation')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${activeTab === 'moderation'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-600/30'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
                 }`}
             >
               <div className="flex items-center gap-2.5">
@@ -1765,39 +2437,56 @@ export default function App() {
         {/* TOP STATUS BAR */}
         <header className="h-16 border-b border-slate-800/80 bg-[#0E111A]/90 px-6 flex items-center justify-between gap-4 z-10 shrink-0">
 
-          {/* Platform Status Indicators */}
+          {/* Platform Status Indicators (Menyesuaikan platform yang di-ON-kan Streamer) */}
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setActiveTab('engine')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${tiktokConnected
+            {activePlatforms.tiktok !== false && (
+              <button
+                onClick={() => setActiveTab('engine')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${tiktokConnected
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
                   : 'bg-slate-900 border-slate-800 text-slate-400'
-                }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${tiktokConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`}></span>
-              <span>TikTok: {tiktokConnected ? `@${tiktokUser || 'live'}` : 'Offline'}</span>
-            </button>
+                  }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${tiktokConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`}></span>
+                <span>TikTok: {tiktokConnected ? `@${tiktokUser || 'live'}` : 'Offline'}</span>
+              </button>
+            )}
 
-            <button
-              onClick={() => setActiveTab('engine')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${youtubeConnected
+            {activePlatforms.youtube !== false && (
+              <button
+                onClick={() => setActiveTab('engine')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${youtubeConnected
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
                   : 'bg-rose-950/30 border-rose-900/40 text-rose-300'
-                }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${youtubeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`}></span>
-              <span>YouTube: {youtubeConnected ? 'Live' : 'Standby'}</span>
-            </button>
+                  }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${youtubeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`}></span>
+                <span>YouTube: {youtubeConnected ? 'Live' : 'Standby'}</span>
+              </button>
+            )}
 
-            <button
-              onClick={() => setActiveTab('engine')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${twitchConnected
+            {activePlatforms.twitch !== false && (
+              <button
+                onClick={() => setActiveTab('engine')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${twitchConnected
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
                   : 'bg-purple-950/30 border-purple-900/40 text-purple-300'
+                  }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${twitchConnected ? 'bg-emerald-400 animate-pulse' : 'bg-purple-500'}`}></span>
+                <span>Twitch: {twitchConnected ? `#${twitchChannel || 'live'}` : 'Standby'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => setActiveTab('donations')}
+              className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${saweriaConnected
+                ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+                : 'bg-amber-950/30 border-amber-900/40 text-amber-300'
                 }`}
             >
-              <span className={`w-2 h-2 rounded-full ${twitchConnected ? 'bg-emerald-400 animate-pulse' : 'bg-purple-500'}`}></span>
-              <span>Twitch: {twitchConnected ? `#${twitchChannel || 'live'}` : 'Standby'}</span>
+              <span className={`w-2 h-2 rounded-full ${saweriaConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>
+              <span>Donasi ID: {saweriaConnected ? 'Saweria Live' : 'Siap'}</span>
             </button>
 
             <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 text-[11px] text-slate-400 bg-slate-900/60 rounded-lg border border-slate-800">
@@ -1806,36 +2495,30 @@ export default function App() {
             </div>
           </div>
 
-          {/* Quick Metrics Ticker (Termasuk Viewers Terpisah TikTok, YouTube & Twitch) */}
-          <div className="hidden lg:flex items-center gap-3.5 bg-[#131620] border border-slate-800 px-4 py-1.5 rounded-xl">
-            <div className="flex items-center gap-1.5 text-xs" title={`TikTok: ${tiktokViewers} | YouTube: ${youtubeViewers} | Twitch: ${twitchViewers}`}>
-              <Eye className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="text-slate-400">TT:</span>
-              <span className="font-bold text-pink-400 font-mono">{tiktokViewers.toLocaleString()}</span>
-              <span className="text-slate-600">|</span>
-              <span className="text-slate-400">YT:</span>
-              <span className="font-bold text-rose-400 font-mono">{youtubeViewers.toLocaleString()}</span>
-              <span className="text-slate-600">|</span>
-              <span className="text-slate-400">TW:</span>
-              <span className="font-bold text-purple-400 font-mono">{twitchViewers.toLocaleString()}</span>
-              <span className="text-[10px] text-slate-400 font-mono">({totalViewers.toLocaleString()})</span>
-            </div>
-            <div className="w-px h-3 bg-slate-700"></div>
-            <div className="flex items-center gap-1.5 text-xs">
-              <Heart className="w-3.5 h-3.5 text-pink-500 fill-pink-500/30" />
-              <span className="text-slate-400">Likes:</span>
-              <span className="font-bold text-white font-mono">{formattedLikes}</span>
-            </div>
-            <div className="w-px h-3 bg-slate-700"></div>
-            <div className="flex items-center gap-1.5 text-xs">
-              <Gift className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-slate-400">Coins:</span>
-              <span className="font-bold text-amber-300 font-mono">{coinCurrent.toLocaleString()}</span>
-            </div>
-          </div>
+          {/* Quick Metrics Ticker (Memoized agar tidak membebani re-render) */}
+          <TopMetricsTicker
+            tiktokViewers={tiktokViewers}
+            youtubeViewers={youtubeViewers}
+            twitchViewers={twitchViewers}
+            formattedLikes={formattedLikes}
+            coinCurrent={coinCurrent}
+            activePlatforms={activePlatforms}
+          />
 
           {/* Action Hub Buttons */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleToggleEcoMode}
+              title="Matikan efek blur berat & batasi partikel di OBS agar FPS game maksimal"
+              className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition cursor-pointer ${ecoMode
+                  ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300 shadow-sm shadow-emerald-500/20'
+                  : 'bg-[#131620] hover:bg-slate-800 border-slate-700/80 text-slate-300'
+                }`}
+            >
+              <Cpu className={`w-3.5 h-3.5 ${ecoMode ? 'text-emerald-400' : 'text-slate-400'}`} />
+              <span>{ecoMode ? 'Eco GPU: ON' : 'Eco GPU'}</span>
+            </button>
+
             <button
               onClick={handleGlobalTestEvent}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#131620] hover:bg-slate-800 border border-slate-700/80 rounded-xl text-xs font-semibold text-slate-200 transition cursor-pointer"
@@ -1845,7 +2528,7 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => handleCopy(`${OBS_BASE_URL}/overlay/all`, 'top_obs')}
+              onClick={() => handleCopy(`${OBS_BASE_URL}/overlay/all${ecoMode ? '?eco=1' : ''}`, 'top_obs')}
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition cursor-pointer"
             >
               {copiedId === 'top_obs' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1896,61 +2579,26 @@ export default function App() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {widgets.filter((w) => w.cat === 'chat').map((item) => {
+                    const cleanPreset = CHAT_STYLE_PRESETS.find((p) => p.id === item.selectedTheme);
                     const themeObj = OVERLAY_THEMES.find((t) => t.id === item.selectedTheme);
+                    const resolvedThemeLabel =
+                      item.id === 'chat_box' && fullConfig?.chatOverlayCustom?.enabled
+                        ? cleanPreset?.name || 'Polos / Full Custom'
+                        : cleanPreset?.name || themeObj?.name;
                     const fullUrl = getDynamicObsUrl(item, item.selectedTheme, item.scale, item.animation);
                     return (
-                      <div key={item.id} className="p-4 rounded-2xl bg-[#131620] border border-slate-800/90 hover:border-indigo-500/40 transition-all flex flex-col justify-between group shadow-lg">
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="text-sm font-bold text-white group-hover:text-indigo-300 transition">{item.name}</h4>
-                              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{item.desc}</p>
-                            </div>
-                            <button
-                              onClick={() => toggleWidget(item.id)}
-                              title={item.status ? 'Widget Aktif' : 'Widget Nonaktif'}
-                              className={`w-9 h-5 rounded-full p-0.5 transition duration-200 shrink-0 cursor-pointer ${item.status ? 'bg-indigo-600' : 'bg-slate-800'}`}
-                            >
-                              <div className={`w-4 h-4 rounded-full bg-white transition transform ${item.status ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
-                              <Palette className="w-3 h-3" />
-                              Tema: {themeObj?.name || 'Default'}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">Skala {item.scale}%</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80">
-                          <button
-                            onClick={() => openCustomizeModal(item)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer"
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                            <span>Atur Tema & Preview</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleTestOverlayInObs(item)}
-                            title="Kirim Test Event ke Layar OBS"
-                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
-                          >
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Test</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleCopy(fullUrl, item.id)}
-                            title="Salin URL OBS Cepat"
-                            className="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700/70 transition cursor-pointer"
-                          >
-                            {copiedId === item.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
+                      <WidgetCard
+                        key={item.id}
+                        item={item}
+                        themeName={resolvedThemeLabel}
+                        fullUrl={fullUrl}
+                        accentColor="indigo"
+                        isCopied={copiedId === item.id}
+                        onToggle={toggleWidget}
+                        onCustomize={openCustomizeModal}
+                        onTest={handleTestOverlayInObs}
+                        onCopy={handleCopy}
+                      />
                     );
                   })}
                 </div>
@@ -1971,57 +2619,18 @@ export default function App() {
                     const themeObj = OVERLAY_THEMES.find((t) => t.id === item.selectedTheme);
                     const fullUrl = getDynamicObsUrl(item, item.selectedTheme, item.scale, item.animation);
                     return (
-                      <div key={item.id} className="p-4 rounded-2xl bg-[#131620] border border-slate-800/90 hover:border-pink-500/40 transition-all flex flex-col justify-between group shadow-lg">
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="text-sm font-bold text-white group-hover:text-pink-300 transition">{item.name}</h4>
-                              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{item.desc}</p>
-                            </div>
-                            <button
-                              onClick={() => toggleWidget(item.id)}
-                              className={`w-9 h-5 rounded-full p-0.5 transition duration-200 shrink-0 cursor-pointer ${item.status ? 'bg-pink-600' : 'bg-slate-800'}`}
-                            >
-                              <div className={`w-4 h-4 rounded-full bg-white transition transform ${item.status ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-pink-500/15 text-pink-300 border border-pink-500/25">
-                              <Palette className="w-3 h-3" />
-                              Tema: {themeObj?.name || 'Default'}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">Skala {item.scale}%</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80">
-                          <button
-                            onClick={() => openCustomizeModal(item)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer"
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                            <span>Atur Tema & Preview</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleTestOverlayInObs(item)}
-                            title="Kirim Test Event ke Layar OBS"
-                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
-                          >
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Test</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleCopy(fullUrl, item.id)}
-                            title="Salin URL OBS Cepat"
-                            className="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700/70 transition cursor-pointer"
-                          >
-                            {copiedId === item.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
+                      <WidgetCard
+                        key={item.id}
+                        item={item}
+                        themeName={themeObj?.name}
+                        fullUrl={fullUrl}
+                        accentColor="pink"
+                        isCopied={copiedId === item.id}
+                        onToggle={toggleWidget}
+                        onCustomize={openCustomizeModal}
+                        onTest={handleTestOverlayInObs}
+                        onCopy={handleCopy}
+                      />
                     );
                   })}
                 </div>
@@ -2040,59 +2649,24 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {widgets.filter((w) => w.cat === 'counters').map((item) => {
                     const themeObj = OVERLAY_THEMES.find((t) => t.id === item.selectedTheme);
-                    const fullUrl = getDynamicObsUrl(item, item.selectedTheme, item.scale, item.animation);
+                    const isLbItem = ['gift_rank', 'donation_rank', 'like_rank'].includes(item.id);
+                    const displayThemeLabel = isLbItem
+                      ? `${themeObj?.name || 'Default'} • Top ${item.topLimit || 5}`
+                      : themeObj?.name;
+                    const fullUrl = getDynamicObsUrl(item, item.selectedTheme, item.scale, item.animation, item.topLimit);
                     return (
-                      <div key={item.id} className="p-4 rounded-2xl bg-[#131620] border border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between group shadow-lg">
-                        <div className="space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition">{item.name}</h4>
-                              <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{item.desc}</p>
-                            </div>
-                            <button
-                              onClick={() => toggleWidget(item.id)}
-                              className={`w-9 h-5 rounded-full p-0.5 transition duration-200 shrink-0 cursor-pointer ${item.status ? 'bg-amber-600' : 'bg-slate-800'}`}
-                            >
-                              <div className={`w-4 h-4 rounded-full bg-white transition transform ${item.status ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25">
-                              <Palette className="w-3 h-3" />
-                              Tema: {themeObj?.name || 'Default'}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">Skala {item.scale}%</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80">
-                          <button
-                            onClick={() => openCustomizeModal(item)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-sm shadow-indigo-600/20 transition cursor-pointer"
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                            <span>Atur Tema & Preview</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleTestOverlayInObs(item)}
-                            title="Kirim Test Event ke Layar OBS"
-                            className="flex items-center gap-1 py-2 px-2.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold border border-emerald-400/30 transition cursor-pointer"
-                          >
-                            <Zap className="w-3.5 h-3.5" />
-                            <span>Test</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleCopy(fullUrl, item.id)}
-                            title="Salin URL OBS Cepat"
-                            className="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700/70 transition cursor-pointer"
-                          >
-                            {copiedId === item.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
+                      <WidgetCard
+                        key={item.id}
+                        item={item}
+                        themeName={displayThemeLabel}
+                        fullUrl={fullUrl}
+                        accentColor="amber"
+                        isCopied={copiedId === item.id}
+                        onToggle={toggleWidget}
+                        onCustomize={openCustomizeModal}
+                        onTest={handleTestOverlayInObs}
+                        onCopy={handleCopy}
+                      />
                     );
                   })}
                 </div>
@@ -2103,32 +2677,44 @@ export default function App() {
           {/* VIEW: 2. MULTI ENGINE & KONEKSI */}
           {activeTab === 'engine' && (
             <div className="max-w-6xl mx-auto space-y-6">
-              <div className="p-6 rounded-2xl bg-gradient-to-r from-[#131620] via-[#151A28] to-indigo-950/40 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className={`flex h-2.5 w-2.5 rounded-full ${engineActive ? 'bg-emerald-400 ring-4 ring-emerald-400/20' : 'bg-slate-600'}`}></span>
-                    <h2 className="text-xl font-bold text-white tracking-tight">Vexora Multi-Live Engine</h2>
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-[#131620] via-[#151A28] to-indigo-950/40 border border-slate-800 shadow-xl space-y-4">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <span className={`flex h-2.5 w-2.5 rounded-full ${engineActive ? 'bg-emerald-400 ring-4 ring-emerald-400/20' : 'bg-slate-600'}`}></span>
+                      <h2 className="text-xl font-bold text-white tracking-tight">Vexora Multi-Live Engine</h2>
+                    </div>
+                    <p className="text-xs text-slate-400 max-w-xl">
+                      Tidak semua streamer menggunakan semua platform — nyalakan <strong className="text-white">ON / OFF</strong> hanya pada platform yang Anda pakai agar tampilan Studio, Viewer Counter, &amp; Overlay OBS bersih tanpa angka 0 yang tidak terpakai.
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-400 max-w-xl">
-                    Hubungkan akun TikTok Live, YouTube Live, dan Twitch Live secara bersamaan untuk menyatukan chat, alert saweran/bits, dan pembaca suara TTS dalam satu layar OBS.
-                  </p>
-                </div>
 
-                <button
-                  onClick={handleToggleEngine}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-lg cursor-pointer ${engineActive
+                  <button
+                    onClick={handleToggleEngine}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-lg cursor-pointer ${engineActive
                       ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20'
-                    }`}
-                >
-                  {engineActive ? <Square className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white" />}
-                  <span>{engineActive ? 'Stop Engine' : 'Start Engine'}</span>
-                </button>
+                      }`}
+                  >
+                    {engineActive ? <Square className="w-4 h-4 fill-white" /> : <Play className="w-4 h-4 fill-white" />}
+                    <span>{engineActive ? 'Stop Engine' : 'Start Engine'}</span>
+                  </button>
+                </div>
+
+                <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-slate-200">
+                    🎯 Pilih Platform Streaming yang Anda Gunakan:
+                  </span>
+                  <PlatformTogglePills
+                    platforms={activePlatforms}
+                    onChange={handleUpdateActivePlatforms}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {/* TikTok Card */}
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
+                <div className={`p-5 rounded-2xl bg-[#131620] border space-y-4 transition ${activePlatforms.tiktok === false ? 'border-slate-800/50 opacity-50' : 'border-slate-800'}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-pink-500 font-black border border-slate-700">
@@ -2142,8 +2728,8 @@ export default function App() {
                       </div>
                     </div>
                     <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${tiktokConnected
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
                       }`}>
                       {tiktokConnected ? 'Connected' : 'Disconnected'}
                     </span>
@@ -2167,8 +2753,8 @@ export default function App() {
                         onClick={handleTikTokToggle}
                         disabled={tkConnecting}
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${tiktokConnected
-                            ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                            : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                          ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          : 'bg-indigo-600 hover:bg-indigo-500 text-white'
                           }`}
                       >
                         {tkConnecting ? 'Proses...' : tiktokConnected ? 'Putuskan' : 'Hubungkan'}
@@ -2206,7 +2792,7 @@ export default function App() {
                 </div>
 
                 {/* YouTube Card */}
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
+                <div className={`p-5 rounded-2xl bg-[#131620] border space-y-4 transition ${activePlatforms.youtube === false ? 'border-slate-800/50 opacity-50' : 'border-slate-800'}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-rose-500 font-black border border-slate-700">
@@ -2220,8 +2806,8 @@ export default function App() {
                       </div>
                     </div>
                     <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${youtubeConnected
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
                       }`}>
                       {youtubeConnected ? 'Connected' : 'Standby'}
                     </span>
@@ -2242,8 +2828,8 @@ export default function App() {
                         onClick={handleYouTubeToggle}
                         disabled={ytConnecting}
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${youtubeConnected
-                            ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                            : 'bg-rose-600 hover:bg-rose-500 text-white'
+                          ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          : 'bg-rose-600 hover:bg-rose-500 text-white'
                           }`}
                       >
                         {ytConnecting ? 'Proses...' : youtubeConnected ? 'Putuskan' : 'Hubungkan'}
@@ -2253,7 +2839,7 @@ export default function App() {
                 </div>
 
                 {/* Twitch Card */}
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
+                <div className={`p-5 rounded-2xl bg-[#131620] border space-y-4 transition ${activePlatforms.twitch === false ? 'border-slate-800/50 opacity-50' : 'border-slate-800'}`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-purple-400 font-black border border-slate-700">
@@ -2267,8 +2853,8 @@ export default function App() {
                       </div>
                     </div>
                     <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${twitchConnected
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
                       }`}>
                       {twitchConnected ? 'Connected' : 'Standby'}
                     </span>
@@ -2289,8 +2875,8 @@ export default function App() {
                         onClick={handleTwitchToggle}
                         disabled={twConnecting}
                         className={`px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${twitchConnected
-                            ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                            : 'bg-purple-600 hover:bg-purple-500 text-white'
+                          ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          : 'bg-purple-600 hover:bg-purple-500 text-white'
                           }`}
                       >
                         {twConnecting ? 'Proses...' : twitchConnected ? 'Putuskan' : 'Hubungkan'}
@@ -2298,6 +2884,32 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Shortcut Card ke Integrasi Web Donasi Indonesia */}
+              <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-950/35 via-[#131620] to-emerald-950/30 border border-amber-500/35 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                    <Crown className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-white">Saweria, Sociabuzz, Trakteer, BagiBagi, Tako &amp; KaryaKarsa</h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        {saweriaConnected ? 'Saweria Terhubung' : 'Siap Integrasi'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Hubungkan Saweria langsung via Stream Key tanpa Ngrok, atau salin Webhook untuk semua web donasi lokal Indonesia.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveTab('donations')}
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shrink-0 cursor-pointer"
+                >
+                  Buka Panel Donasi Indonesia &rarr;
+                </button>
               </div>
 
               <div className="p-4 rounded-xl bg-indigo-950/25 border border-indigo-900/40 flex items-start gap-3">
@@ -2320,7 +2932,7 @@ export default function App() {
               {/* Left Column: Live Feed */}
               <div className="flex-1 flex flex-col rounded-2xl bg-[#131620] border border-slate-800 overflow-hidden shadow-xl">
                 <div className="p-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#0E111A]">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {['all', 'gift', 'chat'].map((tab) => (
                       <button
                         key={tab}
@@ -2329,6 +2941,26 @@ export default function App() {
                           }`}
                       >
                         {tab === 'all' ? 'Semua Feed' : tab === 'gift' ? 'Gift & Donasi' : 'Chat Saja'}
+                      </button>
+                    ))}
+                    <div className="h-4 w-px bg-slate-800 mx-0.5 hidden sm:block" />
+                    {[
+                      { id: 'all', label: 'Semua Plat' },
+                      { id: 'tiktok', label: 'TT' },
+                      { id: 'youtube', label: 'YT' },
+                      { id: 'twitch', label: 'TW' },
+                      { id: 'donation', label: 'Saweran' }
+                    ].map((pf) => (
+                      <button
+                        key={pf.id}
+                        onClick={() => setChatPlatFilter(pf.id)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          chatPlatFilter === pf.id
+                            ? 'bg-cyan-600/30 text-cyan-200 border border-cyan-500/40'
+                            : 'text-slate-400 hover:text-slate-200 bg-slate-900/60'
+                        }`}
+                      >
+                        {pf.label}
                       </button>
                     ))}
                   </div>
@@ -2370,53 +3002,30 @@ export default function App() {
 
                 {/* Messages List */}
                 <div className="flex-1 p-4 overflow-y-auto space-y-2.5">
-                  {chatMessages.filter((m) => chatFilter === 'all' || m.type === chatFilter).length === 0 ? (
+                  {chatMessages.filter((m) => {
+                    const matchType = chatFilter === 'all' || m.type === chatFilter;
+                    const isDon = ['saweria', 'sociabuzz', 'trakteer', 'bagibagi', 'tako', 'karyakarsa', 'donation'].includes(m.platform);
+                    const matchPlat =
+                      chatPlatFilter === 'all' ||
+                      (chatPlatFilter === 'donation' ? isDon : m.platform === chatPlatFilter);
+                    return matchType && matchPlat;
+                  }).length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center py-12 text-slate-500 text-xs">
                       <MessageSquare className="w-8 h-8 mb-2 opacity-40" />
-                      <p>Belum ada pesan masuk. Hubungkan TikTok/YouTube di Dual Engine atau klik "Simulasi Chat Masuk".</p>
+                      <p>Belum ada pesan masuk. Hubungkan TikTok/YouTube/Twitch di Dual Engine atau klik "Simulasi Chat Masuk".</p>
                     </div>
                   ) : (
                     chatMessages
-                      .filter((m) => chatFilter === 'all' || m.type === chatFilter)
+                      .filter((m) => {
+                        const matchType = chatFilter === 'all' || m.type === chatFilter;
+                        const isDon = ['saweria', 'sociabuzz', 'trakteer', 'bagibagi', 'tako', 'karyakarsa', 'donation'].includes(m.platform);
+                        const matchPlat =
+                          chatPlatFilter === 'all' ||
+                          (chatPlatFilter === 'donation' ? isDon : m.platform === chatPlatFilter);
+                        return matchType && matchPlat;
+                      })
                       .map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition group ${msg.type === 'gift'
-                              ? 'bg-amber-950/20 border-amber-800/40 text-amber-200'
-                              : 'bg-[#0B0D14] border-slate-800/80 text-slate-200'
-                            }`}
-                        >
-                          <div className="flex items-start gap-3 min-w-0">
-                            <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase mt-0.5 shrink-0 ${msg.platform === 'tiktok'
-                                  ? 'bg-pink-600/30 text-pink-400 border border-pink-500/30'
-                                  : msg.platform === 'youtube'
-                                    ? 'bg-rose-600/30 text-rose-400 border border-rose-500/30'
-                                    : msg.platform === 'twitch'
-                                      ? 'bg-purple-600/30 text-purple-300 border border-purple-500/30'
-                                      : 'bg-indigo-600/30 text-indigo-400'
-                                }`}
-                            >
-                              {msg.platform === 'tiktok' ? 'TT' : msg.platform === 'youtube' ? 'YT' : msg.platform === 'twitch' ? 'TW' : 'HOST'}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-white">{msg.user}</span>
-                                <span className="text-[10px] text-slate-400 font-mono">{msg.time}</span>
-                              </div>
-                              <p className="text-xs mt-0.5 break-words">{msg.text}</p>
-                            </div>
-                          </div>
-
-                          <button
-                            onClick={() => handlePinMessage(msg)}
-                            title="Sematkan ke Spotlight OBS"
-                            className="opacity-0 group-hover:opacity-100 px-2 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-[10px] text-slate-200 hover:text-white flex items-center gap-1 transition shrink-0 cursor-pointer"
-                          >
-                            <Pin className="w-3 h-3" />
-                            <span>Pin</span>
-                          </button>
-                        </div>
+                        <ChatMessageItem key={msg.id} msg={msg} onPin={handlePinMessage} />
                       ))
                   )}
                 </div>
@@ -2466,6 +3075,16 @@ export default function App() {
                     <option>Anime Kawaii Voice</option>
                   </select>
 
+                  <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                    <div className="text-[10px] font-semibold text-slate-400">Platform yang Dibacakan TTS:</div>
+                    <PlatformTogglePills
+                      compact
+                      includeDonation
+                      platforms={ttsPlatforms}
+                      onChange={handleUpdateTtsPlatforms}
+                    />
+                  </div>
+
                   <button
                     onClick={() => {
                       speakText('Halo streamer! Ini adalah contoh suara Text To Speech dari Vexora Stream.', true);
@@ -2490,8 +3109,58 @@ export default function App() {
                     <span>{copiedId === 'dock_copy' ? 'Link Dock Tersalin!' : 'Salin URL Dock OBS'}</span>
                   </button>
                 </div>
+
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-[#131620] to-emerald-950/25 border border-emerald-500/35 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">Chat Overlay OBS (Polos / Custom)</span>
+                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      PRO STREAM
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Ingin tampilan chat polos transparan tanpa kotak seperti stream besar, atau kustomisasi font, ukuran, warna &amp; outline penuh?
+                  </p>
+                  <button
+                    onClick={() => {
+                      const chatWidget = widgets.find((w) => w.id === 'chat_box');
+                      if (chatWidget) openCustomizeModal(chatWidget);
+                    }}
+                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Buka Full Customizer Chat</span>
+                  </button>
+                </div>
               </div>
             </div>
+          )}
+
+          {/* VIEW: 3B. SUARA MANUAL, AUDIO PRIVAT STREAMER & MEDIA ALERT */}
+          {activeTab === 'sounds' && (
+            <SoundAndMediaPanel
+              backendUrl={BACKEND_URL}
+              soundNotifications={fullConfig?.soundNotifications}
+              followSubSources={fullConfig?.followSubSources}
+              alertMedia={fullConfig?.alertMedia}
+              customUploads={fullConfig?.customUploads}
+              onSaveConfig={handleSavePartialConfig}
+              onNotify={triggerSimulatedAlert}
+            />
+          )}
+
+          {/* VIEW: 3C. INTEGRASI SEMUA WEB DONASI INDONESIA */}
+          {activeTab === 'donations' && (
+            <IndonesianDonationsPanel
+              backendUrl={BACKEND_URL}
+              obsBaseUrl={OBS_BASE_URL}
+              saweriaConnected={saweriaConnected}
+              totalDonationsIdr={totalDonationsIdr}
+              donationsConfig={fullConfig?.donationsConfig}
+              copiedId={copiedId}
+              onCopy={handleCopy}
+              onSaveConfig={handleSavePartialConfig}
+              onNotify={triggerSimulatedAlert}
+            />
           )}
 
           {/* VIEW: 4. MULTI GIFT & VIDEO RULES */}
@@ -2500,7 +3169,7 @@ export default function App() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div>
                   <h2 className="text-lg font-bold text-white">Multi Gift & Video Reaction</h2>
-                  <p className="text-xs text-slate-400">Putar video animasi WebM/GIF transparan & efek suara saat menerima gift tertentu.</p>
+                  <p className="text-xs text-slate-400">Putar video animasi WebM/MP4/GIF &amp; efek suara sesuai antrean saat menerima gift atau donasi tertentu.</p>
                 </div>
                 <button
                   onClick={() => setShowAddRuleForm(!showAddRuleForm)}
@@ -2522,18 +3191,18 @@ export default function App() {
                         required
                         value={newRule.name}
                         onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
-                        placeholder="Contoh: Galaxy Whale Reaction"
+                        placeholder="Contoh: Galaxy Whale / Saweria Sultan"
                         className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Pemicu Gift / SuperChat (* untuk semua)</label>
+                      <label className="block text-[11px] text-slate-400 mb-1">Pemicu Gift / Donasi (*, superchat, saweria, trakteer, dll)</label>
                       <input
                         type="text"
                         required
                         value={newRule.giftTrigger}
                         onChange={(e) => setNewRule({ ...newRule, giftTrigger: e.target.value })}
-                        placeholder="Rose / Paus / superchat"
+                        placeholder="Rose / Paus / saweria / sociabuzz / *"
                         className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                       />
                     </div>
@@ -2554,25 +3223,49 @@ export default function App() {
                         onChange={(e) => setNewRule({ ...newRule, soundEffect: e.target.value })}
                         className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                       >
-                        <option value="chime">chime.mp3 (Halus)</option>
-                        <option value="fanfare">fanfare.mp3 (Sultan)</option>
-                        <option value="siren">siren.mp3 (Alert)</option>
-                        <option value="gift">gift.mp3 (Koin)</option>
+                        <optgroup label="Preset Bawaan">
+                          {BUILTIN_SOUND_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {(fullConfig?.customUploads?.sounds || []).length > 0 && (
+                          <optgroup label="Sound Upload Sendiri">
+                            {fullConfig.customUploads.sounds.map((s) => (
+                              <option key={s.id} value={s.url}>
+                                🔊 {s.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </select>
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-[11px] text-slate-400 mb-1">URL Media GIF/WebM</label>
-                      <input
-                        type="text"
-                        value={newRule.mediaUrl}
-                        onChange={(e) => setNewRule({ ...newRule, mediaUrl: e.target.value })}
-                        placeholder="https://media.giphy.com/..."
-                        className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                      />
+                      <label className="block text-[11px] text-slate-400 mb-1">URL Media GIF/WebM/MP4 atau Upload dari PC</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newRule.mediaUrl}
+                          onChange={(e) => setNewRule({ ...newRule, mediaUrl: e.target.value })}
+                          placeholder="https://media.giphy.com/... atau upload dari PC"
+                          className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                        />
+                        <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-xs font-semibold transition shrink-0 cursor-pointer">
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{uploadingRuleMedia ? 'Uploading...' : 'Upload GIF/Video'}</span>
+                          <input
+                            type="file"
+                            accept=".gif,.webm,.mp4,.webp,.png"
+                            onChange={handleRuleMediaUpload}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Teks Alert / TTS ({'{user}'}, {'{count}'}, {'{gift}'})</label>
+                    <label className="block text-[11px] text-slate-400 mb-1">Teks Alert / TTS ({'{user}'}, {'{count}'}, {'{gift}'}, {'{amount}'})</label>
                     <input
                       type="text"
                       value={newRule.alertText}
@@ -2580,202 +3273,333 @@ export default function App() {
                       className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
                     />
                   </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddRuleForm(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300 cursor-pointer"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      Simpan Aturan
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <PlatformTogglePills
+                      label="Aktifkan Rule untuk Platform:"
+                      includeDonation
+                      platforms={newRule.platforms}
+                      onChange={(nextPlats) => setNewRule({ ...newRule, platforms: nextPlats })}
+                    />
+                    <div className="flex justify-end gap-2 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddRuleForm(false)}
+                        className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300 cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        Simpan Aturan
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {giftRules.map((rule) => (
-                  <div key={rule.id} className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-sm font-bold text-white">{rule.name}</h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                          {rule.trigger}
-                        </span>
-                      </div>
+                {giftRules.map((rule) => {
+                  const mediaSrc = resolveBackendAssetUrl(rule.raw?.mediaUrl, BACKEND_URL);
+                  const isVid = isVideoMediaUrl(rule.raw?.mediaUrl);
+                  return (
+                    <div key={rule.id} className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <h3 className="text-sm font-bold text-white">{rule.name}</h3>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            {rule.trigger}
+                          </span>
+                        </div>
 
-                      <div className="aspect-video rounded-xl bg-[#0B0D14] border border-slate-800 flex items-center justify-center overflow-hidden">
-                        {rule.raw?.mediaUrl ? (
-                          <img src={rule.raw.mediaUrl} alt={rule.name} className="w-full h-full object-contain" />
-                        ) : (
-                          <div className="text-center p-3 space-y-1">
-                            <Film className="w-6 h-6 text-indigo-400 mx-auto" />
-                            <div className="text-[11px] font-medium text-slate-300">{rule.file}</div>
+                        <div className="aspect-video rounded-xl bg-[#0B0D14] border border-slate-800 flex items-center justify-center overflow-hidden">
+                          {mediaSrc ? (
+                            isVid ? (
+                              <video src={mediaSrc} autoPlay loop muted playsInline className="w-full h-full object-contain" />
+                            ) : (
+                              <img src={mediaSrc} alt={rule.name} className="w-full h-full object-contain" />
+                            )
+                          ) : (
+                            <div className="text-center p-3 space-y-1">
+                              <Film className="w-6 h-6 text-indigo-400 mx-auto" />
+                              <div className="text-[11px] font-medium text-slate-300">{rule.file}</div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-3 space-y-2">
+                          <div className="flex items-center gap-2 text-[11px] text-slate-300">
+                            <Music className="w-3.5 h-3.5 text-pink-400" />
+                            <span>SFX: <strong className="text-white">{rule.sfx}</strong></span>
                           </div>
-                        )}
+                          <div className="p-2.5 rounded-xl bg-[#0B0D14] border border-slate-800 text-[11px] text-slate-400 italic">
+                            "{rule.tts}"
+                          </div>
+                          <div className="pt-1">
+                            <PlatformTogglePills
+                              compact
+                              includeDonation
+                              platforms={rule.raw?.platforms}
+                              onChange={(nextPlats) => handleUpdateRulePlatforms(rule.id, nextPlats)}
+                            />
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="mt-3 space-y-2">
-                        <div className="flex items-center gap-2 text-[11px] text-slate-300">
-                          <Music className="w-3.5 h-3.5 text-pink-400" />
-                          <span>SFX: <strong className="text-white">{rule.sfx}</strong></span>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-[#0B0D14] border border-slate-800 text-[11px] text-slate-400 italic">
-                          "{rule.tts}"
-                        </div>
+                      <div className="flex items-center gap-2 pt-3 border-t border-slate-800">
+                        <button
+                          onClick={() => handleTestRule(rule)}
+                          className="flex-1 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-xl text-xs font-semibold transition cursor-pointer"
+                        >
+                          Test Rule
+                        </button>
+                        <button
+                          onClick={() => handleDeleteRule(rule.id)}
+                          className="p-2 rounded-xl bg-rose-600/10 hover:bg-rose-600/20 text-rose-400 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 pt-3 border-t border-slate-800">
-                      <button
-                        onClick={() => handleTestRule(rule)}
-                        className="flex-1 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-xl text-xs font-semibold transition cursor-pointer"
-                      >
-                        Test Rule
-                      </button>
-                      <button
-                        onClick={() => handleDeleteRule(rule.id)}
-                        className="p-2 rounded-xl bg-rose-600/10 hover:bg-rose-600/20 text-rose-400 transition cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* VIEW: 5. GOALS & LEADERBOARD */}
+          {/* VIEW: 5. GOALS & LEADERBOARD (3 KATEGORI TERPISAH + PILIHAN TOP 3 / 5 / 10) */}
           {activeTab === 'goals' && (
-            <div className="max-w-5xl mx-auto space-y-6">
-              <div className="pb-3 border-b border-slate-800">
-                <h2 className="text-lg font-bold text-white">Target Live Stream & Leaderboard</h2>
-                <p className="text-xs text-slate-400">Target progres otomatis tersinkronisasi dengan widget Goal Bar di OBS.</p>
-              </div>
+            <div className="max-w-6xl mx-auto space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-slate-800">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Target Live Stream &amp; 3 Leaderboard Mandiri</h2>
+                  <p className="text-xs text-slate-400">
+                    Dipisahkan murni antara <strong>Gift Koin (🪙)</strong>, <strong>Donasi Saweran (Rp)</strong>, dan <strong>Tap-Tap Likes (❤️)</strong> dengan pilihan Top 3, 5, atau 10.
+                  </p>
+                </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white flex items-center gap-2">
-                      <Gift className="w-4 h-4 text-amber-400" />
-                      Target Koin (Gift Goal)
-                    </span>
-                    <span className="text-xs font-mono font-bold text-amber-400">
-                      {coinCurrent.toLocaleString()} / {coinGoal.toLocaleString()} ({Math.min(100, Math.round((coinCurrent / Math.max(1, coinGoal)) * 100))}%)
-                    </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#131620] border border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 px-2">Tampilkan:</span>
+                    {[3, 5, 10].map((num) => (
+                      <button
+                        key={num}
+                        onClick={() => handleApplyLimitToObsWidgets(num)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          studioLbLimit === num
+                            ? 'bg-indigo-600 text-white shadow'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Top {num}
+                      </button>
+                    ))}
                   </div>
 
+                  <button
+                    onClick={() => handleResetLeaderboard('all')}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Reset Semua</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3 Target Goal Bars */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-[#131620] border border-slate-800 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Gift className="w-4 h-4 text-amber-400" />
+                      Target Koin Gift (🪙)
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-amber-400">
+                      {coinCurrent.toLocaleString('id-ID')} / {coinGoal.toLocaleString('id-ID')}
+                    </span>
+                  </div>
                   <div className="w-full bg-[#0B0D14] h-2.5 rounded-full overflow-hidden border border-slate-800">
                     <div
                       className="bg-gradient-to-r from-amber-500 to-yellow-400 h-full rounded-full transition-all duration-300"
                       style={{ width: `${Math.min(100, (coinCurrent / Math.max(1, coinGoal)) * 100)}%` }}
                     />
                   </div>
-
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2">
                     <input
                       type="number"
                       value={coinGoal}
                       onChange={(e) => setCoinGoal(Number(e.target.value) || 100)}
-                      className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                      className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-mono"
                     />
                     <button
                       onClick={() => handleUpdateGoal('giftGoal', coinGoal)}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
                     >
-                      Perbarui
+                      Simpan
                     </button>
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
+                <div className="p-4 rounded-2xl bg-[#131620] border border-slate-800 space-y-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-white flex items-center gap-2">
-                      <Heart className="w-4 h-4 text-pink-500 fill-pink-500/30" />
-                      Target Likes (Like Goal)
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Crown className="w-4 h-4 text-emerald-400" />
+                      Target Donasi Saweran (Rp)
                     </span>
-                    <span className="text-xs font-mono font-bold text-pink-400">
-                      {likeCurrent.toLocaleString()} / {likeGoal.toLocaleString()} ({Math.min(100, Math.round((likeCurrent / Math.max(1, likeGoal)) * 100))}%)
+                    <span className="text-[11px] font-mono font-bold text-emerald-400">
+                      Rp {donationCurrent.toLocaleString('id-ID')}
                     </span>
                   </div>
+                  <div className="w-full bg-[#0B0D14] h-2.5 rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, (donationCurrent / Math.max(1, donationGoal)) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="10000"
+                      value={donationGoal}
+                      onChange={(e) => setDonationGoal(Number(e.target.value) || 50000)}
+                      className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-mono"
+                    />
+                    <button
+                      onClick={() => handleUpdateGoal('donationGoal', donationGoal)}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                </div>
 
+                <div className="p-4 rounded-2xl bg-[#131620] border border-slate-800 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Heart className="w-4 h-4 text-pink-500 fill-pink-500/30" />
+                      Target Likes (❤️)
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-pink-400">
+                      {likeCurrent.toLocaleString('id-ID')} / {likeGoal.toLocaleString('id-ID')}
+                    </span>
+                  </div>
                   <div className="w-full bg-[#0B0D14] h-2.5 rounded-full overflow-hidden border border-slate-800">
                     <div
                       className="bg-gradient-to-r from-pink-600 to-rose-400 h-full rounded-full transition-all duration-300"
                       style={{ width: `${Math.min(100, (likeCurrent / Math.max(1, likeGoal)) * 100)}%` }}
                     />
                   </div>
-
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2">
                     <input
                       type="number"
                       value={likeGoal}
                       onChange={(e) => setLikeGoal(Number(e.target.value) || 1000)}
-                      className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                      className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-mono"
                     />
                     <button
                       onClick={() => handleUpdateGoal('likeGoal', likeGoal)}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
                     >
-                      Perbarui
+                      Simpan
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Live Leaderboard Top Giffters & Top Likers */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-3">
+              {/* 3 Live Leaderboards Terpisah (Gift Coins, Donasi Rp, & Tap-Tap Likes) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                {/* 1. Top Sultan Gift (Coins) */}
+                <div className="p-5 rounded-2xl bg-[#131620] border border-amber-500/30 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                    <span className="text-sm font-bold text-white flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-white flex items-center gap-2">
                       <Crown className="w-4 h-4 text-amber-400" />
-                      Top 5 Sultan (Coins)
+                      Top {studioLbLimit} Sultan Gift (Coins)
                     </span>
-                    <span className="text-[10px] font-mono text-emerald-400">REAL-TIME</span>
+                    <button
+                      onClick={() => handleResetLeaderboard('gifts')}
+                      title="Reset khusus klasemen Gift Koin"
+                      className="text-[10px] text-slate-400 hover:text-rose-400 transition cursor-pointer"
+                    >
+                      Reset
+                    </button>
                   </div>
-                  {(leaderboard.topGifters || []).length === 0 ? (
-                    <p className="text-xs text-slate-500 py-4 text-center">Belum ada donatur gift di sesi ini.</p>
+                  {(leaderboard.topGifters || []).slice(0, studioLbLimit).length === 0 ? (
+                    <p className="text-xs text-slate-500 py-6 text-center">Belum ada penyumbang Gift Koin di sesi ini.</p>
                   ) : (
-                    leaderboard.topGifters.map((g, idx) => (
+                    (leaderboard.topGifters || []).slice(0, studioLbLimit).map((g, idx) => (
                       <div key={g.username || idx} className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D14] border border-slate-800/80 text-xs">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${idx === 0 ? 'bg-amber-400 text-black' : 'bg-slate-800 text-slate-300'}`}>
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${idx === 0 ? 'bg-amber-400 text-black' : idx === 1 ? 'bg-slate-300 text-slate-900' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300'}`}>
                             #{idx + 1}
                           </span>
                           <span className="font-semibold text-white truncate">{g.nickname || g.username}</span>
                         </div>
-                        <span className="font-mono font-bold text-amber-300 shrink-0">{Number(g.diamonds || 0).toLocaleString()} 🪙</span>
+                        <span className="font-mono font-bold text-amber-300 shrink-0">{Number(g.diamonds || 0).toLocaleString('id-ID')} 🪙</span>
                       </div>
                     ))
                   )}
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-3">
+                {/* 2. Top Donatur Saweran (Rp) */}
+                <div className="p-5 rounded-2xl bg-[#131620] border border-emerald-500/30 space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                    <span className="text-sm font-bold text-white flex items-center gap-2">
-                      <Heart className="w-4 h-4 text-rose-400" />
-                      Top 5 Pengetuk Layar (Likes)
+                    <span className="text-xs font-extrabold text-white flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-emerald-400" />
+                      Top {studioLbLimit} Donatur Saweran (Rp)
                     </span>
-                    <span className="text-[10px] font-mono text-pink-400">TAP-TAP</span>
+                    <button
+                      onClick={() => handleResetLeaderboard('donations')}
+                      title="Reset khusus klasemen Donasi Rupiah"
+                      className="text-[10px] text-slate-400 hover:text-rose-400 transition cursor-pointer"
+                    >
+                      Reset
+                    </button>
                   </div>
-                  {(leaderboard.topLikers || []).length === 0 ? (
-                    <p className="text-xs text-slate-500 py-4 text-center">Belum ada statistik like di sesi ini.</p>
+                  {(leaderboard.topDonors || []).slice(0, studioLbLimit).length === 0 ? (
+                    <p className="text-xs text-slate-500 py-6 text-center">Belum ada saweran Saweria/Sociabuzz/dll di sesi ini.</p>
                   ) : (
-                    leaderboard.topLikers.map((l, idx) => (
+                    (leaderboard.topDonors || []).slice(0, studioLbLimit).map((d, idx) => (
+                      <div key={d.username || idx} className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D14] border border-slate-800/80 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${idx === 0 ? 'bg-emerald-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-900' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                            #{idx + 1}
+                          </span>
+                          <span className="font-semibold text-white truncate">{d.nickname || d.username}</span>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-300 shrink-0">Rp {Number(d.amountIdr || 0).toLocaleString('id-ID')}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* 3. Top Tap-Tap Likes */}
+                <div className="p-5 rounded-2xl bg-[#131620] border border-pink-500/30 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <span className="text-xs font-extrabold text-white flex items-center gap-2">
+                      <Heart className="w-4 h-4 text-rose-400" />
+                      Top {studioLbLimit} Pengetuk Layar (Likes)
+                    </span>
+                    <button
+                      onClick={() => handleResetLeaderboard('likes')}
+                      title="Reset khusus klasemen Tap-Tap Likes"
+                      className="text-[10px] text-slate-400 hover:text-rose-400 transition cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  {(leaderboard.topLikers || []).slice(0, studioLbLimit).length === 0 ? (
+                    <p className="text-xs text-slate-500 py-6 text-center">Belum ada statistik tap-tap like di sesi ini.</p>
+                  ) : (
+                    (leaderboard.topLikers || []).slice(0, studioLbLimit).map((l, idx) => (
                       <div key={l.username || idx} className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D14] border border-slate-800/80 text-xs">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${idx === 0 ? 'bg-pink-500 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                          <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${idx === 0 ? 'bg-pink-500 text-white' : idx === 1 ? 'bg-slate-300 text-slate-900' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300'}`}>
                             #{idx + 1}
                           </span>
                           <span className="font-semibold text-white truncate">{l.nickname || l.username}</span>
                         </div>
-                        <span className="font-mono font-bold text-pink-300 shrink-0">{Number(l.likes || 0).toLocaleString()} ❤️</span>
+                        <span className="font-mono font-bold text-pink-300 shrink-0">{Number(l.likes || 0).toLocaleString('id-ID')} ❤️</span>
                       </div>
                     ))
                   )}
@@ -2802,52 +3626,59 @@ export default function App() {
               </div>
 
               {showAddCmdForm && (
-                <form onSubmit={handleAddCommand} className="p-4 rounded-2xl bg-[#131620] border border-indigo-500/40 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Trigger (!perintah)</label>
-                    <input
-                      type="text"
-                      required
-                      value={newCmd.trigger}
-                      onChange={(e) => setNewCmd({ ...newCmd, trigger: e.target.value })}
-                      placeholder="!mabar"
-                      className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                    />
+                <form onSubmit={handleAddCommand} className="p-4 rounded-2xl bg-[#131620] border border-indigo-500/40 space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Trigger (!perintah)</label>
+                      <input
+                        type="text"
+                        required
+                        value={newCmd.trigger}
+                        onChange={(e) => setNewCmd({ ...newCmd, trigger: e.target.value })}
+                        placeholder="!mabar"
+                        className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Cooldown (Detik)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={newCmd.cooldownSec}
+                        onChange={(e) => setNewCmd({ ...newCmd, cooldownSec: Number(e.target.value) || 5 })}
+                        className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Pesan Balasan Banner</label>
+                      <input
+                        type="text"
+                        required
+                        value={newCmd.response}
+                        onChange={(e) => setNewCmd({ ...newCmd, response: e.target.value })}
+                        placeholder="ID Mabar MLBB: 1234567"
+                        className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="py-2 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                    >
+                      Simpan Command
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Cooldown (Detik)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={newCmd.cooldownSec}
-                      onChange={(e) => setNewCmd({ ...newCmd, cooldownSec: Number(e.target.value) || 5 })}
-                      className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Pesan Balasan Banner</label>
-                    <input
-                      type="text"
-                      required
-                      value={newCmd.response}
-                      onChange={(e) => setNewCmd({ ...newCmd, response: e.target.value })}
-                      placeholder="ID Mabar MLBB: 1234567"
-                      className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="py-2 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
-                  >
-                    Simpan Command
-                  </button>
+                  <PlatformTogglePills
+                    label="Aktif di Platform:"
+                    platforms={newCmd.platforms}
+                    onChange={(nextPlats) => setNewCmd({ ...newCmd, platforms: nextPlats })}
+                  />
                 </form>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {commands.map((c) => (
                   <div key={c.id} className="p-4 rounded-2xl bg-[#131620] border border-slate-800 space-y-2.5 flex flex-col justify-between">
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 font-mono text-xs font-bold">
                           {c.cmd}
@@ -2864,6 +3695,11 @@ export default function App() {
                         </div>
                       </div>
                       <p className="text-xs text-slate-300 leading-relaxed">"{c.reply}"</p>
+                      <PlatformTogglePills
+                        compact
+                        platforms={c.raw?.platforms}
+                        onChange={(nextPlats) => handleUpdateCommandPlatforms(c.id, nextPlats)}
+                      />
                     </div>
                   </div>
                 ))}
@@ -2931,48 +3767,99 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Theme Cards Selector */}
-                  <div className="space-y-2">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Pilih Gaya Tema</label>
-                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                      {OVERLAY_THEMES.map((theme) => {
-                        const isSelected = modalTheme === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            onClick={() => {
-                              setModalTheme(theme.id);
-                              setPreviewTriggerKey((prev) => prev + 1);
-                            }}
-                            className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${isSelected
+                  {/* Theme Cards Selector OR Full Chat Customizer */}
+                  {activeCustomWidget.id === 'chat_box' ? (
+                    <ChatCustomizerSidebarControls
+                      classicThemes={OVERLAY_THEMES}
+                      modalTheme={modalTheme}
+                      setModalTheme={setModalTheme}
+                      chatCustom={chatCustomDraft}
+                      setChatCustom={setChatCustomDraft}
+                      onTriggerPreview={() => setPreviewTriggerKey((prev) => prev + 1)}
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Pilih Gaya Tema</label>
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {OVERLAY_THEMES.map((theme) => {
+                          const isSelected = modalTheme === theme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              onClick={() => {
+                                setModalTheme(theme.id);
+                                setPreviewTriggerKey((prev) => prev + 1);
+                              }}
+                              className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${isSelected
                                 ? 'bg-indigo-950/50 border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.18)]'
                                 : 'bg-[#141824] border-slate-800/90 hover:border-slate-700'
-                              }`}
-                          >
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className={`text-sm font-bold ${isSelected ? 'text-white' : 'text-slate-200'}`}>
-                                  {theme.name}
-                                </span>
-                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                                  {theme.badge}
-                                </span>
+                                }`}
+                            >
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className={`text-sm font-bold ${isSelected ? 'text-white' : 'text-slate-200'}`}>
+                                    {theme.name}
+                                  </span>
+                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                                    {theme.badge}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5">{theme.subtitle}</div>
                               </div>
-                              <div className="text-[11px] text-slate-400 mt-0.5">{theme.subtitle}</div>
-                            </div>
 
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
-                              }`}>
-                              {isSelected && <Check className="w-3 h-3" />}
-                            </div>
-                          </button>
-                        );
-                      })}
+                              <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${isSelected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
+                                }`}>
+                                {isSelected && <Check className="w-3 h-3" />}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Parameter Tambahan: Skala & Animasi */}
+                  {/* Parameter Tambahan: Pilih Platform ON/OFF (TT/YT/TW), Jumlah Peringkat, Skala & Animasi */}
                   <div className="space-y-3 pt-2 border-t border-slate-800/80">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                        🎯 Platform Aktif di Widget Ini (ON / OFF)
+                      </label>
+                      <PlatformTogglePills
+                        includeDonation={['gift_alert', 'goal_bar', 'donation_rank'].includes(activeCustomWidget.id)}
+                        platforms={modalPlatforms}
+                        onChange={(nextPlats) => {
+                          setModalPlatforms(nextPlats);
+                          setPreviewTriggerKey((prev) => prev + 1);
+                        }}
+                      />
+                    </div>
+                    {['gift_rank', 'donation_rank', 'like_rank'].includes(activeCustomWidget.id) && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                          Jumlah Peringkat Tampil di OBS
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[3, 5, 10].map((lim) => (
+                            <button
+                              key={lim}
+                              type="button"
+                              onClick={() => {
+                                setModalTopLimit(lim);
+                                setPreviewTriggerKey((prev) => prev + 1);
+                              }}
+                              className={`py-2 px-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                modalTopLimit === lim
+                                  ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow'
+                                  : 'bg-[#141824] border-slate-800 text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              Top {lim}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-semibold text-slate-300">Ukuran Skala Overlay</span>
@@ -3000,8 +3887,8 @@ export default function App() {
                               setPreviewTriggerKey((prev) => prev + 1);
                             }}
                             className={`py-1.5 px-2 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${modalAnimation === anim.id
-                                ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200'
-                                : 'bg-[#141824] border-slate-800 text-slate-400 hover:text-slate-200'
+                              ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200'
+                              : 'bg-[#141824] border-slate-800 text-slate-400 hover:text-slate-200'
                               }`}
                           >
                             {anim.label}
@@ -3024,8 +3911,8 @@ export default function App() {
                   <button
                     onClick={handleApplyAndCopyModal}
                     className={`w-full py-3 px-4 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${modalCopied
-                        ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25'
-                        : 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-indigo-600/30'
+                      ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25'
+                      : 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-indigo-600/30'
                       }`}
                   >
                     {modalCopied ? (
@@ -3046,7 +3933,9 @@ export default function App() {
               {/* PANEL KANAN: KANVAS LIVE PREVIEW INTERAKTIF */}
               <div
                 className={`flex-1 relative flex flex-col justify-between overflow-hidden transition-colors duration-300 ${previewBg === 'greenscreen'
-                    ? 'bg-[#00B140]'
+                  ? 'bg-[#00B140]'
+                  : previewBg === 'bright'
+                    ? 'bg-gradient-to-br from-sky-200 via-amber-100 to-slate-100'
                     : previewBg === 'game'
                       ? 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900'
                       : 'bg-[#090B10]'
@@ -3078,6 +3967,14 @@ export default function App() {
                       Game Scene
                     </button>
                     <button
+                      onClick={() => setPreviewBg('bright')}
+                      title="Tes keterbacaan teks polos di layar game yang terang benderang"
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${previewBg === 'bright' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                        }`}
+                    >
+                      ☀️ Siang Terang
+                    </button>
+                    <button
                       onClick={() => setPreviewBg('greenscreen')}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${previewBg === 'greenscreen' ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'
                         }`}
@@ -3086,12 +3983,23 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeCustomWidget.id === 'chat_box' && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-cyan-500/40 text-[11px] font-bold text-cyan-300">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>
+                          {(chatCustomDraft?.fadeOutSec ?? 15) > 0
+                            ? `Hilang Otomatis: ${chatCustomDraft?.fadeOutSec ?? 15} dtk`
+                            : 'Mode: Permanen'}
+                        </span>
+                      </span>
+                    )}
+
                     <button
                       onClick={() => setAutoLoopPreview(!autoLoopPreview)}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md border text-xs font-semibold transition cursor-pointer ${autoLoopPreview
-                          ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300'
-                          : 'bg-black/70 border-white/15 text-slate-300 hover:text-white'
+                        ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300'
+                        : 'bg-black/70 border-white/15 text-slate-300 hover:text-white'
                         }`}
                     >
                       <Repeat

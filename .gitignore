@@ -11,10 +11,11 @@ src-tauri/target/
 # Include only lightweight Native Rust executables in release/
 release/*
 !release/Vexora Stream (Native Rust).exe
-!release/Vexora Stream-Setup-1.0.0.exe
+!release/Vexora Stream-Setup-1.1.0.exe
 
 # Local runtime config & private API keys (EulerStream, goals, etc.)
 server/data/streamConfig.json
+server/data/sessionLeaderboard.json
 
 # Temporary / Nested folders
 Vexora Stream/
