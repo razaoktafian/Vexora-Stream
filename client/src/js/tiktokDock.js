@@ -16,8 +16,7 @@
     autoScrollLocked: false,
     ttsEnabled: localStorage.getItem('vexora_tts_enabled') === 'true',
     ttsVoice: localStorage.getItem('vexora_tts_voice') || 'persona_gadis',
-    soundEnabled: false,
-    lastChatBeepAt: 0,
+    soundEnabled: true,
     liveStartTime: null,
     config: null,
     giftCounts: {
@@ -204,7 +203,7 @@
   // Live Timer Interval (HH:MM:SS) - Hanya berjalan jika live terhubung
   function startLiveTimer() {
     setInterval(() => {
-      const isConnected = state.stats.tiktokConnected || state.stats.youtubeConnected || state.stats.twitchConnected;
+      const isConnected = state.stats.tiktokConnected || state.stats.youtubeConnected;
       if (!isConnected) {
         state.liveStartTime = null;
         if (liveTimerEl) liveTimerEl.textContent = '00:00:00';
@@ -302,15 +301,8 @@
   }
 
   socket.on('stream_event', (event) => {
-    if (!event) return;
-
-    // Jangan masukkan spam tap-like ke daftar obrolan OBS Dock agar hemat DOM & tidak menenggelamkan chat
-    if (event.type === 'like') {
-      return;
-    }
-
     state.events.push(event);
-    if (state.events.length > 150) state.events.shift();
+    if (state.events.length > 250) state.events.shift();
 
     // Gift Handling
     if (event.type === 'gift' || event.type === 'superchat') {
@@ -318,15 +310,7 @@
     }
 
     renderSingleChat(event);
-    if (event.type === 'gift' || event.type === 'superchat') {
-      playAlertSound('gift');
-    } else if (state.soundEnabled) {
-      const now = Date.now();
-      if (now - state.lastChatBeepAt > 4000) {
-        state.lastChatBeepAt = now;
-        playAlertSound(event.type);
-      }
-    }
+    playAlertSound(event.type);
 
     if (event.type === 'chat') {
       speakMessage(event);
@@ -552,25 +536,13 @@
     scrollToBottom();
   }
 
-  // Append Single Chat (Dengan batas maksimum 150 DOM element agar OBS Dock selalu enteng)
+  // Append Single Chat
   function renderSingleChat(event) {
     if (!chatStreamEl || !shouldDisplayEvent(event)) return;
     if (emptyStateEl) emptyStateEl.style.display = 'none';
 
     const bubble = createTikTokBubbleElement(event);
     chatStreamEl.appendChild(bubble);
-
-    while (chatStreamEl.children.length > 155) {
-      const first = chatStreamEl.firstElementChild;
-      if (first && first.id === 'emptyState') {
-        if (first.nextElementSibling) chatStreamEl.removeChild(first.nextElementSibling);
-        else break;
-      } else if (first) {
-        chatStreamEl.removeChild(first);
-      } else {
-        break;
-      }
-    }
 
     scrollToBottom();
   }
@@ -600,15 +572,11 @@
     }
 
     const bubble = document.createElement('div');
-    const eventClass =
-      event.type === 'share'
-        ? 'is-dock-share'
-        : event.type === 'follow' || event.type === 'subscribe'
-          ? 'is-dock-follow'
-          : event.type === 'gift' || event.type === 'superchat'
-            ? 'is-dock-gift'
-            : '';
-    bubble.className = `tk-chat-bubble ${eventClass} ${isPinned ? 'is-pinned' : ''}`.trim();
+    const isRoyal = event.type === 'gift' || event.type === 'superchat' || event.type === 'donation';
+    const isShare = event.type === 'share';
+    const isFollowSub = event.type === 'follow' || event.type === 'subscribe' || event.type === 'membership';
+    const extraTypeCls = isRoyal ? 'dock-royal-gold' : isShare ? 'dock-emerald-share' : isFollowSub ? 'dock-electric-purple' : '';
+    bubble.className = `tk-chat-bubble ${extraTypeCls} ${isPinned ? 'is-pinned' : ''}`;
 
     // Random or assigned level for authentic TikTok look
     const userLevel = event.user?.level || (Math.floor(Math.abs(hashString(nickname)) % 8) + 2);
@@ -623,29 +591,32 @@
       badgesHtml += `<span class="tk-rank-badge">📛 No. 2</span>`;
     }
 
+    const donasiMap = { saweria: 'SAWERIA', sociabuzz: 'SOCIABUZZ', trakteer: 'TRAKTEER', bagibagi: 'BAGIBAGI', tako: 'TAKO', karyakarsa: 'KARYAKARSA' };
     const isTW = event.platform === 'twitch';
-    const platMiniBadge = isTK
-      ? `<span class="plat-mini-badge plat-mini-tk">TK</span>`
-      : isTW
-        ? `<span class="plat-mini-badge plat-mini-tw">TW</span>`
-        : `<span class="plat-mini-badge plat-mini-yt">YT</span>`;
+    const donasiTag = donasiMap[(event.platform || '').toLowerCase()];
+    const platMiniBadge = donasiTag
+      ? `<span class="plat-mini-badge plat-mini-donasi">${donasiTag}</span>`
+      : isTK
+        ? `<span class="plat-mini-badge plat-mini-tk">TK</span>`
+        : isTW
+          ? `<span class="plat-mini-badge plat-mini-tw">TW</span>`
+          : `<span class="plat-mini-badge plat-mini-yt">YT</span>`;
 
     let msgContent = escapeHtml(event.content?.text || '');
     if (event.type === 'gift') {
       const g = event.content?.gift || {};
-      msgContent = `<span style="color:#fde047;font-weight:800;">👑 [x${g.count || 1}] Mengirim ${escapeHtml(g.name || 'Hadiah')} (${(g.diamonds || 1).toLocaleString()} 🪙)</span>`;
-    } else if (event.type === 'superchat') {
+      msgContent = `<span class="dock-qty-pill">x${g.count || 1}</span> <span style="color:#fde047;font-weight:800;">🎁 ${escapeHtml(g.name || 'Hadiah')} (${g.diamonds || 1} 🪙)</span>`;
+    } else if (event.type === 'donation' || event.type === 'superchat') {
       const sc = event.content?.superchat || {};
-      const prov = sc.providerLabel || 'Super Chat';
-      msgContent = `<span style="color:#fde047;font-weight:800;">💰 [${escapeHtml(prov.toUpperCase())} ${escapeHtml(sc.amount || '')}]</span> <span style="color:#fff;">${msgContent}</span>`;
+      msgContent = `<span class="dock-qty-pill">${escapeHtml(sc.amount || 'Donasi')}</span> <span style="color:#fef08a;font-weight:700;">${msgContent}</span>`;
     } else if (event.type === 'like') {
       msgContent = `<span style="color:#f43f5e;font-weight:600;">❤️ Mengirim Likes!</span>`;
     } else if (event.type === 'follow') {
-      msgContent = `<span style="color:#d8b4fe;font-weight:700;">➕ FOLLOWER BARU — Mulai mengikuti streamer! ✨</span>`;
-    } else if (event.type === 'subscribe') {
-      msgContent = `<span style="color:#67e8f9;font-weight:800;">🌟 SUBSCRIBER / MEMBER BARU — ${escapeHtml(event.content?.text || 'Berlangganan di Live!')}</span>`;
+      msgContent = `<span style="color:#d8b4fe;font-weight:700;">➕ FOLLOWER BARU — Mulai mengikuti!</span>`;
+    } else if (event.type === 'subscribe' || event.type === 'membership') {
+      msgContent = `<span style="color:#e9d5ff;font-weight:800;">⭐ ${escapeHtml(event.content?.text || 'SUBSCRIBER BARU!')}</span>`;
     } else if (event.type === 'share') {
-      msgContent = `<span style="color:#6ee7b7;font-weight:700;">🔄 BANTU SHARE — Membagikan siaran Live! (Ucapkan terima kasih 🙌)</span>`;
+      msgContent = `<span class="dock-share-pill">🔄 BANTU SHARE</span> <span style="color:#6ee7b7;font-weight:700;">Membagikan Live Streaming!</span>`;
     }
 
     bubble.innerHTML = `

@@ -679,6 +679,47 @@ body {
   background: rgba(145, 70, 255, 0.25);
   color: #c084fc;
 }
+.plat-mini-donasi {
+  background: linear-gradient(90deg, #f59e0b, #ea580c);
+  color: #fff;
+}
+.tk-chat-bubble.dock-royal-gold {
+  background: linear-gradient(135deg, rgba(66, 44, 7, 0.85), rgba(30, 20, 4, 0.92));
+  border: 1.5px solid #facc15;
+  box-shadow: 0 4px 16px rgba(250, 204, 21, 0.25);
+}
+.tk-chat-bubble.dock-emerald-share {
+  background: rgba(6, 55, 40, 0.72);
+  border: 1px solid #10b981;
+}
+.tk-chat-bubble.dock-electric-purple {
+  background: rgba(48, 18, 88, 0.75);
+  border: 1px solid #a855f7;
+}
+.dock-qty-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #facc15;
+  color: #1c1917;
+  font-size: 10px;
+  font-weight: 900;
+  font-family: 'JetBrains Mono', monospace;
+}
+.dock-share-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid #34d399;
+  color: #6ee7b7;
+  font-size: 9px;
+  font-weight: 900;
+}
+.tk-join-bubble {
+  background: rgba(8, 42, 68, 0.65) !important;
+  border-left: 3px solid #38bdf8 !important;
+}
 
 .tk-username {
   font-size: 12px;
@@ -920,21 +961,3 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
-
-
-/* Distinct Highlighted Chatboxes for Share, Follow, & Grand Gift in OBS Dock */
-.tk-chat-bubble.is-dock-share {
-  background: linear-gradient(90deg, rgba(6, 78, 59, 0.72), rgba(16, 185, 129, 0.16)) !important;
-  border: 1px solid rgba(16, 185, 129, 0.65) !important;
-}
-
-.tk-chat-bubble.is-dock-follow {
-  background: linear-gradient(90deg, rgba(76, 29, 149, 0.65), rgba(168, 85, 247, 0.16)) !important;
-  border: 1px solid rgba(168, 85, 247, 0.65) !important;
-}
-
-.tk-chat-bubble.is-dock-gift {
-  background: linear-gradient(90deg, rgba(120, 53, 15, 0.78), rgba(245, 158, 11, 0.22)) !important;
-  border: 1.5px solid #fbbf24 !important;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
-}

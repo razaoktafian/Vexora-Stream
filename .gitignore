@@ -1,21 +1,23 @@
 # Dependencies
 node_modules/
 
-# Build & Release Binaries (skip oversized Electron files)
+# Build & Embedded Staging Directories
 src-tauri/target/
+src-tauri/runtime/
 /*.exe
 *.pdb
 *.msi
 *.7z
 
-# Include only lightweight Native Rust executables in release/
+# Include only lightweight Native Rust executables & installer in release/
 release/*
 !release/Vexora Stream (Native Rust).exe
-!release/Vexora Stream-Setup-1.1.0.exe
+!release/Vexora-Stream-Setup-1.1.4.exe
 
-# Local runtime config & private API keys (EulerStream, goals, etc.)
+# Local runtime config & private API keys (EulerStream, goals, uploads, etc.)
 server/data/streamConfig.json
 server/data/sessionLeaderboard.json
+server/data/uploads/
 
 # Temporary / Nested folders
 Vexora Stream/

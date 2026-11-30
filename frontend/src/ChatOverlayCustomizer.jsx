@@ -1,17 +1,7 @@
 import React, { useState } from 'react';
-import {
-  Check,
-  Sparkles,
-  Sliders,
-  Type,
-  Palette,
-  Eye,
-  LayoutTemplate,
-  RotateCcw,
-  Clock
-} from 'lucide-react';
+import { Sparkles, Sliders, Check, RotateCcw, Palette, Eye, LayoutTemplate, Type } from 'lucide-react';
 
-export const STREAM_USER_COLORS = [
+const STREAM_USER_COLORS = [
   '#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#22d3ee', '#fb7185',
   '#a3e635', '#fb923c', '#38bdf8', '#e879f9', '#2dd4bf', '#facc15', '#818cf8'
 ];
@@ -50,11 +40,10 @@ export const DEFAULT_CHAT_CUSTOM = {
   showJoinInChat: false,
   itemGap: 5,
   maxMessages: 12,
-  fadeOutSec: 15,
-  platforms: { tiktok: true, youtube: true, twitch: true }
+  fadeOutSec: 0
 };
 
-export const CHAT_STYLE_PRESETS = [
+export const CLEAN_CHAT_PRESETS = [
   {
     id: 'clean-stream',
     name: 'Polos Transparan (Stream Besar)',
@@ -80,7 +69,7 @@ export const CHAT_STYLE_PRESETS = [
       showJoinInChat: false,
       itemGap: 5,
       maxMessages: 12,
-      fadeOutSec: 15
+      fadeOutSec: 0
     }
   },
   {
@@ -109,7 +98,7 @@ export const CHAT_STYLE_PRESETS = [
       showJoinInChat: false,
       itemGap: 4,
       maxMessages: 12,
-      fadeOutSec: 15
+      fadeOutSec: 0
     }
   },
   {
@@ -149,21 +138,23 @@ export const CHAT_STYLE_PRESETS = [
   }
 ];
 
+const PREVIEW_ROWS = [
+  { user: 'Budi_Santoso', plat: 'TK', platColor: '#00f2fe', text: 'Wih akhirnya chat overlay polos ala stream besar! Bersih banget 🔥', type: 'chat' },
+  { user: 'Clarissa_22', plat: 'YT', platColor: '#ff4d6d', text: 'Tulisannya tetap kebaca jelas walaupun background game terang benderang!', type: 'chat' },
+  { user: 'KevinTwitchID', plat: 'TW', platColor: '#c084fc', text: 'GGWP bang clutch tadi ngeri banget aim-nya 🎯', type: 'chat' },
+  { user: 'Sultan_Nusantara', plat: 'SAWERIA', platColor: '#fbbf24', text: 'Donasi Rp 50.000 — Semangat terus live sampai pagi!', type: 'gift', amount: 'Rp 50.000' },
+  { user: 'Rian_Gamer', plat: 'TK', platColor: '#00f2fe', text: 'Gas mabar lagi habis match ini bang!', type: 'chat' },
+  { user: 'NadiaPutri', plat: 'YT', platColor: '#ff4d6d', text: 'Salam dari Bandung, lancar terus streamingnya 🙌', type: 'chat' }
+];
+
 function hexToRgba(hex, opacityPct) {
   const clean = String(hex || '#0b0e16').replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean.split('').map((c) => c + c).join('')
-      : clean.padEnd(6, '0').slice(0, 6);
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
   const num = parseInt(full, 16) || 0;
-  const r = (num >> 16) & 255;
-  const g = (num >> 8) & 255;
-  const b = num & 255;
-  const alpha = Math.max(0, Math.min(1, (Number(opacityPct) ?? 55) / 100));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${Math.max(0, Math.min(1, (Number(opacityPct) ?? 55) / 100))})`;
 }
 
-export function getConsistentUserColor(name) {
+function hashUserColor(name) {
   const str = String(name || 'User');
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -173,49 +164,29 @@ export function getConsistentUserColor(name) {
   return STREAM_USER_COLORS[Math.abs(hash) % STREAM_USER_COLORS.length];
 }
 
-export function getFontFamilyCss(fontKey) {
-  switch (fontKey) {
-    case 'inter':
-      return "'Inter', system-ui, -apple-system, sans-serif";
-    case 'montserrat':
-      return "'Montserrat', system-ui, sans-serif";
-    case 'mono':
-      return "'JetBrains Mono', monospace";
-    case 'arcade':
-      return "'Press Start 2P', monospace";
-    case 'jakarta':
-    default:
-      return "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+function resolveFontFamily(key) {
+  switch (key) {
+    case 'inter': return "'Inter', system-ui, -apple-system, sans-serif";
+    case 'montserrat': return "'Montserrat', system-ui, sans-serif";
+    case 'mono': return "'JetBrains Mono', monospace";
+    case 'arcade': return "'Press Start 2P', monospace";
+    default: return "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
   }
 }
 
-export function getTextShadowCss(shadowMode) {
-  switch (shadowMode) {
-    case 'none':
-      return 'none';
-    case 'soft':
-      return '0 1px 3px rgba(0, 0, 0, 0.88)';
-    case 'strong':
-      return '0 2px 6px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.88)';
-    case 'outline':
-    default:
-      return '-1.4px -1.4px 0 #000, 1.4px -1.4px 0 #000, -1.4px 1.4px 0 #000, 1.4px 1.4px 0 #000, 0 2px 5px rgba(0, 0, 0, 0.95)';
+function resolveTextShadow(mode) {
+  switch (mode) {
+    case 'none': return 'none';
+    case 'soft': return '0 1px 3px rgba(0, 0, 0, 0.88)';
+    case 'strong': return '0 2px 6px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.88)';
+    default: return '-1.4px -1.4px 0 #000, 1.4px -1.4px 0 #000, -1.4px 1.4px 0 #000, 1.4px 1.4px 0 #000, 0 2px 5px rgba(0, 0, 0, 0.95)';
   }
 }
-
-const PREVIEW_STREAM_MESSAGES = [
-  { user: 'Budi_Santoso', plat: 'TK', platColor: '#00f2fe', text: 'Wih akhirnya chat overlay polos ala stream besar! Bersih banget 🔥', type: 'chat' },
-  { user: 'Clarissa_22', plat: 'YT', platColor: '#ff4d6d', text: 'Tulisannya tetap kebaca jelas walaupun background game terang benderang!', type: 'chat' },
-  { user: 'KevinTwitchID', plat: 'TW', platColor: '#c084fc', text: 'GGWP bang clutch tadi ngeri banget aim-nya 🎯', type: 'chat' },
-  { user: 'Sultan_Nusantara', plat: 'SAWERIA', platColor: '#fbbf24', text: 'Donasi Rp 50.000 — Semangat terus live sampai pagi!', type: 'gift', amount: 'Rp 50.000' },
-  { user: 'Rian_Gamer', plat: 'TK', platColor: '#00f2fe', text: 'Gas mabar lagi habis match ini bang!', type: 'chat' },
-  { user: 'NadiaPutri', plat: 'YT', platColor: '#ff4d6d', text: 'Salam dari Bandung, lancar terus streamingnya 🙌', type: 'chat' }
-];
 
 /**
- * Panel Kiri: Tab Preset Cepat (Polos + Berwarna) & Tab Full Customizer Detail
+ * Panel Kiri Split-Modal untuk Chat Box Overlay (`[Preset Gaya] | [Full Customizer]`)
  */
-export function ChatCustomizerSidebarControls({
+export function ChatCustomLeftPanel({
   classicThemes,
   modalTheme,
   setModalTheme,
@@ -223,29 +194,19 @@ export function ChatCustomizerSidebarControls({
   setChatCustom,
   onTriggerPreview
 }) {
-  const [subTab, setSubTab] = useState('presets');
+  const [subMode, setSubMode] = useState('presets');
 
-  const updateField = (patch) => {
-    setChatCustom((prev) => ({
-      ...DEFAULT_CHAT_CUSTOM,
-      ...prev,
-      enabled: true,
-      ...patch
-    }));
+  const patchCustom = (patch) => {
+    setChatCustom((prev) => ({ ...DEFAULT_CHAT_CUSTOM, ...prev, enabled: true, ...patch }));
   };
 
-  const handleSelectCleanPreset = (presetItem) => {
+  const selectCleanPreset = (presetItem) => {
     setModalTheme(presetItem.id);
-    setChatCustom((prev) => ({
-      ...presetItem.config,
-      fadeOutSec: prev?.fadeOutSec !== undefined ? prev.fadeOutSec : presetItem.config.fadeOutSec,
-      platforms: prev?.platforms || presetItem.config.platforms,
-      enabled: true
-    }));
-    onTriggerPreview();
+    setChatCustom({ ...presetItem.config, enabled: true });
+    if (onTriggerPreview) onTriggerPreview();
   };
 
-  const handleSelectClassicTheme = (themeId) => {
+  const selectCardTheme = (themeId) => {
     setModalTheme(themeId);
     setChatCustom((prev) => ({
       ...DEFAULT_CHAT_CUSTOM,
@@ -260,101 +221,18 @@ export function ChatCustomizerSidebarControls({
       eventStyleMode: 'colorful',
       textShadow: 'none'
     }));
-    onTriggerPreview();
-  };
-
-  const currentFadeSec = chatCustom?.fadeOutSec !== undefined ? Number(chatCustom.fadeOutSec) : 15;
-  const isAutoFadeOn = currentFadeSec > 0;
-
-  const updateFadeSec = (secVal) => {
-    const cleanSec = Math.max(0, Math.min(180, Number(secVal) || 0));
-    setChatCustom((prev) => ({
-      ...DEFAULT_CHAT_CUSTOM,
-      ...prev,
-      // Pertahankan mode enabled saat ini agar Tema Kartu Klasik tetap pakai kartu klasik sembari menghilang otomatis!
-      enabled: Boolean(prev?.enabled),
-      fadeOutSec: cleanSec
-    }));
-    onTriggerPreview();
+    if (onTriggerPreview) onTriggerPreview();
   };
 
   return (
-    <div className="space-y-3.5">
-      {/* KONTROL UTAMA: CHAT MENGHILANG OTOMATIS SETELAH BEBERAPA DETIK (Selalu Tampil di Preset maupun Full Custom!) */}
-      <div className="p-3 rounded-2xl bg-gradient-to-br from-[#131826] to-cyan-950/25 border border-cyan-500/35 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-cyan-300">
-            <Clock className="w-3.5 h-3.5" />
-            <span>Chat Menghilang Otomatis</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateFadeSec(isAutoFadeOn ? 0 : 15)}
-            className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
-              isAutoFadeOn
-                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
-                : 'bg-slate-800 border-slate-700 text-slate-300'
-            }`}
-          >
-            {isAutoFadeOn ? `ON • ${currentFadeSec} Detik` : '♾️ Permanen (Tetap)'}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-6 gap-1">
-          {[5, 10, 15, 20, 30, 0].map((sec) => {
-            const active = currentFadeSec === sec;
-            return (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => updateFadeSec(sec)}
-                className={`py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                  active
-                    ? 'bg-cyan-500/25 border-cyan-400 text-white shadow'
-                    : 'bg-[#0B0D14] border-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {sec === 0 ? 'Tetap' : `${sec}s`}
-              </button>
-            );
-          })}
-        </div>
-
-        {isAutoFadeOn && (
-          <div className="flex items-center gap-2 pt-0.5">
-            <input
-              type="range"
-              min="3"
-              max="90"
-              step="1"
-              value={Math.min(90, Math.max(3, currentFadeSec))}
-              onChange={(e) => updateFadeSec(Number(e.target.value))}
-              className="flex-1 accent-cyan-400 cursor-pointer"
-            />
-            <div className="flex items-center gap-1 shrink-0">
-              <input
-                type="number"
-                min="2"
-                max="180"
-                value={currentFadeSec}
-                onChange={(e) => updateFadeSec(Math.max(2, Number(e.target.value) || 10))}
-                className="w-12 bg-[#0B0D14] border border-slate-700 rounded-lg px-1.5 py-0.5 text-center text-[11px] font-mono text-white"
-              />
-              <span className="text-[10px] text-slate-400">dtk</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Sub-Tab Switcher */}
+    <div className="space-y-4">
+      {/* Segmented Switcher */}
       <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#090B10] border border-slate-800">
         <button
           type="button"
-          onClick={() => setSubTab('presets')}
+          onClick={() => setSubMode('presets')}
           className={`py-2 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-            subTab === 'presets'
-              ? 'bg-indigo-600 text-white shadow'
-              : 'text-slate-400 hover:text-slate-200'
+            subMode === 'presets' ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -363,19 +241,13 @@ export function ChatCustomizerSidebarControls({
         <button
           type="button"
           onClick={() => {
-            setSubTab('custom');
+            setSubMode('custom');
             if (!chatCustom?.enabled) {
-              setChatCustom((prev) => ({
-                ...DEFAULT_CHAT_CUSTOM,
-                ...prev,
-                enabled: true
-              }));
+              setChatCustom((prev) => ({ ...DEFAULT_CHAT_CUSTOM, ...prev, enabled: true }));
             }
           }}
           className={`py-2 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-            subTab === 'custom'
-              ? 'bg-emerald-600 text-white shadow'
-              : 'text-slate-400 hover:text-slate-200'
+            subMode === 'custom' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -383,23 +255,23 @@ export function ChatCustomizerSidebarControls({
         </button>
       </div>
 
-      {subTab === 'presets' ? (
+      {subMode === 'presets' ? (
         <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-          {/* Kategori 1: Polos / Clean Stream Besar */}
+          {/* 1. Gaya Polos Stream Besar */}
           <div className="space-y-1.5">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center justify-between">
               <span>⭐ Gaya Polos (Ala Stream Besar)</span>
               <span className="text-[9px] text-slate-400 font-normal">Bisa diedit di Full Custom</span>
             </div>
-            {CHAT_STYLE_PRESETS.map((p) => {
-              const isSelected = modalTheme === p.id && chatCustom?.enabled;
+            {CLEAN_CHAT_PRESETS.map((p) => {
+              const selected = modalTheme === p.id && chatCustom?.enabled;
               return (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => handleSelectCleanPreset(p)}
+                  onClick={() => selectCleanPreset(p)}
                   className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-                    isSelected
+                    selected
                       ? 'bg-emerald-950/45 border-emerald-500 shadow-[0_0_18px_rgba(16,185,129,0.2)]'
                       : 'bg-[#141824] border-slate-800/90 hover:border-slate-700'
                   }`}
@@ -415,84 +287,77 @@ export function ChatCustomizerSidebarControls({
                   </div>
                   <div
                     className={`w-5 h-5 rounded-full flex items-center justify-center border shrink-0 ${
-                      isSelected ? 'border-emerald-400 bg-emerald-500 text-white' : 'border-slate-700'
+                      selected ? 'border-emerald-400 bg-emerald-500 text-white' : 'border-slate-700'
                     }`}
                   >
-                    {isSelected && <Check className="w-3 h-3" />}
+                    {selected && <Check className="w-3 h-3" />}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Kategori 2: Tema Kartu Berwarna */}
+          {/* 2. Gaya Kartu Berwarna */}
           <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              🎨 Gaya Kartu &amp; Efek Berwarna
+              🎨 Gaya Kartu & Efek Berwarna
             </div>
-            {classicThemes.map((theme) => {
-              const isSelected = modalTheme === theme.id && !chatCustom?.enabled;
+            {classicThemes.map((t) => {
+              const selected = modalTheme === t.id && !chatCustom?.enabled;
               return (
                 <button
-                  key={theme.id}
+                  key={t.id}
                   type="button"
-                  onClick={() => handleSelectClassicTheme(theme.id)}
+                  onClick={() => selectCardTheme(t.id)}
                   className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
-                    isSelected
+                    selected
                       ? 'bg-indigo-950/50 border-indigo-500 shadow-[0_0_18px_rgba(99,102,241,0.18)]'
                       : 'bg-[#141824] border-slate-800/90 hover:border-slate-700'
                   }`}
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white">{theme.name}</span>
+                      <span className="text-xs font-bold text-white">{t.name}</span>
                       <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                        {theme.badge}
+                        {t.badge}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{theme.subtitle}</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">{t.subtitle}</div>
                   </div>
                   <div
                     className={`w-5 h-5 rounded-full flex items-center justify-center border shrink-0 ${
-                      isSelected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
+                      selected ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-700'
                     }`}
                   >
-                    {isSelected && <Check className="w-3 h-3" />}
+                    {selected && <Check className="w-3 h-3" />}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Filter Cepat Event di Layar OBS (Di OBS Dock & Studio Tetap Muncul!) */}
+          {/* 3. Filter Layar Live OBS */}
           <div className="p-3 rounded-xl bg-[#131724] border border-slate-800 space-y-1.5">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300">
               Filter Layar Live OBS (Di Dock Tetap Muncul)
             </div>
             <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
-              <span>Tampilkan &quot;Joined / Mampir&quot; di Layar OBS</span>
+              <span>Tampilkan "Joined / Mampir" di Layar OBS</span>
               <input
                 type="checkbox"
-                checked={Boolean(chatCustom?.showJoinInChat)}
-                onChange={(e) =>
-                  setChatCustom((prev) => ({
-                    ...DEFAULT_CHAT_CUSTOM,
-                    ...prev,
-                    showJoinInChat: e.target.checked
-                  }))
-                }
+                checked={!!chatCustom?.showJoinInChat}
+                onChange={(e) => setChatCustom((prev) => ({ ...DEFAULT_CHAT_CUSTOM, ...prev, showJoinInChat: e.target.checked }))}
                 className="accent-emerald-500"
               />
             </label>
             <p className="text-[10px] text-slate-500 leading-snug">
-              Saat <strong>tidak dicentang (default)</strong>, notif orang masuk (<em>joined</em>) hanya muncul di <strong>OBS Dock &amp; Studio</strong> tanpa mengotori layar game penonton.
+              Saat <strong>tidak dicentang (default)</strong>, notif orang masuk (<em>joined</em>) hanya muncul di <strong>OBS Dock & Studio</strong> tanpa mengotori layar game penonton.
             </p>
           </div>
         </div>
       ) : (
-        /* TAB 2: FULL GRANULAR CHAT CUSTOMIZER */
         <div className="space-y-4 max-h-80 overflow-y-auto pr-1.5 text-xs">
-          {/* 1. Layout & Perataan */}
+          {/* Card 1: Tata Letak Baris */}
           <div className="p-3 rounded-xl bg-[#131724] border border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
@@ -501,19 +366,17 @@ export function ChatCustomizerSidebarControls({
               </span>
               <button
                 type="button"
-                onClick={() => handleSelectCleanPreset(CHAT_STYLE_PRESETS[0])}
+                onClick={() => selectCleanPreset(CLEAN_CHAT_PRESETS[0])}
                 title="Reset ke Polos Stream Besar"
                 className="text-[10px] text-slate-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
-                Reset Polos
+                <RotateCcw className="w-3 h-3" /> Reset Polos
               </button>
             </div>
-
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={() => updateField({ layout: 'inline', useThemeCard: false })}
+                onClick={() => patchCustom({ layout: 'inline', useThemeCard: false })}
                 className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   chatCustom.layout === 'inline'
                     ? 'bg-indigo-600/30 border-indigo-400 text-white'
@@ -524,7 +387,7 @@ export function ChatCustomizerSidebarControls({
               </button>
               <button
                 type="button"
-                onClick={() => updateField({ layout: 'stacked' })}
+                onClick={() => patchCustom({ layout: 'stacked' })}
                 className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   chatCustom.layout === 'stacked'
                     ? 'bg-indigo-600/30 border-indigo-400 text-white'
@@ -534,13 +397,12 @@ export function ChatCustomizerSidebarControls({
                 Bertumpuk (2 Baris)
               </button>
             </div>
-
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
                 <label className="block text-[10px] text-slate-400 mb-1">Perataan</label>
                 <select
                   value={chatCustom.align || 'left'}
-                  onChange={(e) => updateField({ align: e.target.value })}
+                  onChange={(e) => patchCustom({ align: e.target.value })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
                 >
                   <option value="left">Rata Kiri</option>
@@ -551,7 +413,7 @@ export function ChatCustomizerSidebarControls({
                 <label className="block text-[10px] text-slate-400 mb-1">Lebar Baris</label>
                 <select
                   value={chatCustom.fitContent ? 'fit' : 'full'}
-                  onChange={(e) => updateField({ fitContent: e.target.value === 'fit' })}
+                  onChange={(e) => patchCustom({ fitContent: e.target.value === 'fit' })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
                 >
                   <option value="fit">Pas Teks (Fit)</option>
@@ -561,16 +423,16 @@ export function ChatCustomizerSidebarControls({
             </div>
           </div>
 
-          {/* 2. Kotak Latar (Background) & Border */}
+          {/* Card 2: Kotak Latar & Border */}
           <div className="p-3 rounded-xl bg-[#131724] border border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5" />
-                2. Kotak Latar &amp; Border
+                2. Kotak Latar & Border
               </span>
               <button
                 type="button"
-                onClick={() => updateField({ bgEnabled: !chatCustom.bgEnabled, useThemeCard: false })}
+                onClick={() => patchCustom({ bgEnabled: !chatCustom.bgEnabled, useThemeCard: false })}
                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
                   chatCustom.bgEnabled
                     ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'
@@ -587,7 +449,7 @@ export function ChatCustomizerSidebarControls({
                   <input
                     type="color"
                     value={chatCustom.bgColor || '#0b0e16'}
-                    onChange={(e) => updateField({ bgColor: e.target.value, useThemeCard: false })}
+                    onChange={(e) => patchCustom({ bgColor: e.target.value, useThemeCard: false })}
                     className="w-8 h-7 rounded bg-transparent border border-slate-700 cursor-pointer"
                   />
                   <div className="flex-1">
@@ -601,12 +463,11 @@ export function ChatCustomizerSidebarControls({
                       max="100"
                       step="5"
                       value={chatCustom.bgOpacity ?? 55}
-                      onChange={(e) => updateField({ bgOpacity: Number(e.target.value), useThemeCard: false })}
+                      onChange={(e) => patchCustom({ bgOpacity: Number(e.target.value), useThemeCard: false })}
                       className="w-full accent-indigo-500"
                     />
                   </div>
                 </div>
-
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex justify-between text-[10px] text-slate-400">
@@ -618,15 +479,15 @@ export function ChatCustomizerSidebarControls({
                       min="0"
                       max="30"
                       value={chatCustom.borderRadius ?? 12}
-                      onChange={(e) => updateField({ borderRadius: Number(e.target.value), useThemeCard: false })}
+                      onChange={(e) => patchCustom({ borderRadius: Number(e.target.value), useThemeCard: false })}
                       className="w-full accent-indigo-500"
                     />
                   </div>
                   <label className="flex items-center gap-2 text-[11px] text-slate-300 pt-3 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={Boolean(chatCustom.glassBlur)}
-                      onChange={(e) => updateField({ glassBlur: e.target.checked, useThemeCard: false })}
+                      checked={!!chatCustom.glassBlur}
+                      onChange={(e) => patchCustom({ glassBlur: e.target.checked, useThemeCard: false })}
                       className="accent-indigo-500"
                     />
                     <span>Glass Blur</span>
@@ -639,8 +500,8 @@ export function ChatCustomizerSidebarControls({
               <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={Boolean(chatCustom.borderEnabled)}
-                  onChange={(e) => updateField({ borderEnabled: e.target.checked, useThemeCard: false })}
+                  checked={!!chatCustom.borderEnabled}
+                  onChange={(e) => patchCustom({ borderEnabled: e.target.checked, useThemeCard: false })}
                   className="accent-indigo-500"
                 />
                 <span>Garis Tepi (Border)</span>
@@ -650,7 +511,7 @@ export function ChatCustomizerSidebarControls({
                   <input
                     type="color"
                     value={chatCustom.borderColor || '#ffffff'}
-                    onChange={(e) => updateField({ borderColor: e.target.value, useThemeCard: false })}
+                    onChange={(e) => patchCustom({ borderColor: e.target.value, useThemeCard: false })}
                     className="w-6 h-6 rounded bg-transparent border border-slate-700 cursor-pointer"
                   />
                   <input
@@ -658,7 +519,7 @@ export function ChatCustomizerSidebarControls({
                     min="1"
                     max="4"
                     value={chatCustom.borderWidth || 1}
-                    onChange={(e) => updateField({ borderWidth: Number(e.target.value) || 1, useThemeCard: false })}
+                    onChange={(e) => patchCustom({ borderWidth: Number(e.target.value) || 1, useThemeCard: false })}
                     className="w-11 bg-[#0B0D14] border border-slate-800 rounded px-1.5 py-0.5 text-[11px] text-white font-mono"
                   />
                   <span className="text-[10px] text-slate-400">px</span>
@@ -667,19 +528,18 @@ export function ChatCustomizerSidebarControls({
             </div>
           </div>
 
-          {/* 3. Tipografi, Warna & Garis Tepi Huruf Anti-Silau */}
+          {/* Card 3: Font, Warna & Outline Anti-Silau */}
           <div className="p-3 rounded-xl bg-[#131724] border border-slate-800 space-y-2.5">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
               <Type className="w-3.5 h-3.5" />
-              3. Font, Warna &amp; Outline Anti-Silau
+              3. Font, Warna & Outline Anti-Silau
             </div>
-
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[10px] text-slate-400 mb-1">Jenis Font</label>
                 <select
                   value={chatCustom.fontFamily || 'inter'}
-                  onChange={(e) => updateField({ fontFamily: e.target.value })}
+                  onChange={(e) => patchCustom({ fontFamily: e.target.value })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
                 >
                   <option value="inter">Inter (Stream Besar)</option>
@@ -693,7 +553,7 @@ export function ChatCustomizerSidebarControls({
                 <label className="block text-[10px] text-slate-400 mb-1">Ketebalan</label>
                 <select
                   value={chatCustom.fontWeight || 700}
-                  onChange={(e) => updateField({ fontWeight: Number(e.target.value) })}
+                  onChange={(e) => patchCustom({ fontWeight: Number(e.target.value) })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
                 >
                   <option value={500}>Medium (500)</option>
@@ -714,18 +574,16 @@ export function ChatCustomizerSidebarControls({
                 min="12"
                 max="26"
                 value={chatCustom.fontSize || 15}
-                onChange={(e) => updateField({ fontSize: Number(e.target.value) })}
+                onChange={(e) => patchCustom({ fontSize: Number(e.target.value) })}
                 className="w-full accent-cyan-500"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">
-                Outline / Bayangan Teks (Agar Terbaca di Game Terang)
-              </label>
+              <label className="block text-[10px] text-slate-400 mb-1">Outline / Bayangan Teks (Agar Terbaca di Game Terang)</label>
               <select
                 value={chatCustom.textShadow || 'outline'}
-                onChange={(e) => updateField({ textShadow: e.target.value })}
+                onChange={(e) => patchCustom({ textShadow: e.target.value })}
                 className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="outline">⭐ Garis Tepi Hitam Tegas (Pro Streamer)</option>
@@ -740,7 +598,7 @@ export function ChatCustomizerSidebarControls({
                 <label className="block text-[10px] text-slate-400 mb-1">Warna Nama User</label>
                 <select
                   value={chatCustom.usernameColorMode || 'random'}
-                  onChange={(e) => updateField({ usernameColorMode: e.target.value })}
+                  onChange={(e) => patchCustom({ usernameColorMode: e.target.value })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
                 >
                   <option value="random">Unik per User (Twitch)</option>
@@ -755,7 +613,7 @@ export function ChatCustomizerSidebarControls({
                     <input
                       type="color"
                       value={chatCustom.usernameColor || '#ffffff'}
-                      onChange={(e) => updateField({ usernameColor: e.target.value })}
+                      onChange={(e) => patchCustom({ usernameColor: e.target.value })}
                       className="w-full h-7 rounded bg-transparent border border-slate-700 cursor-pointer"
                     />
                   </div>
@@ -765,7 +623,7 @@ export function ChatCustomizerSidebarControls({
                   <input
                     type="color"
                     value={chatCustom.textColor || '#ffffff'}
-                    onChange={(e) => updateField({ textColor: e.target.value })}
+                    onChange={(e) => patchCustom({ textColor: e.target.value })}
                     className="w-full h-7 rounded bg-transparent border border-slate-700 cursor-pointer"
                   />
                 </div>
@@ -773,31 +631,29 @@ export function ChatCustomizerSidebarControls({
             </div>
           </div>
 
-          {/* 4. Elemen, Gaya Event & Filter Chat */}
+          {/* Card 4: Elemen, Warna Event & Filter */}
           <div className="p-3 rounded-xl bg-[#131724] border border-slate-800 space-y-2">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5" />
-              4. Elemen, Warna Event &amp; Filter
+              4. Elemen, Warna Event & Filter
             </div>
-
             <div>
               <label className="block text-[10px] text-slate-400 mb-1">Tampilan Gift / Share / Follow di Chat</label>
               <select
                 value={chatCustom.eventStyleMode || 'minimal'}
-                onChange={(e) => updateField({ eventStyleMode: e.target.value })}
+                onChange={(e) => patchCustom({ eventStyleMode: e.target.value })}
                 className="w-full bg-[#0B0D14] border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white"
               >
                 <option value="minimal">Ikut Polos / Teks Saja (Tanpa Kotak Warna)</option>
                 <option value="colorful">Kartu Spesial Berwarna (Emas / Hijau / Ungu)</option>
               </select>
             </div>
-
             <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-slate-300">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={Boolean(chatCustom.showAvatar)}
-                  onChange={(e) => updateField({ showAvatar: e.target.checked })}
+                  checked={!!chatCustom.showAvatar}
+                  onChange={(e) => patchCustom({ showAvatar: e.target.checked })}
                   className="accent-indigo-500"
                 />
                 <span>Foto Avatar</span>
@@ -805,8 +661,8 @@ export function ChatCustomizerSidebarControls({
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={Boolean(chatCustom.showBadge)}
-                  onChange={(e) => updateField({ showBadge: e.target.checked })}
+                  checked={!!chatCustom.showBadge}
+                  onChange={(e) => patchCustom({ showBadge: e.target.checked })}
                   className="accent-indigo-500"
                 />
                 <span>Badge TT/YT/TW</span>
@@ -815,7 +671,7 @@ export function ChatCustomizerSidebarControls({
                 <input
                   type="checkbox"
                   checked={chatCustom.showGiftsInChat !== false}
-                  onChange={(e) => updateField({ showGiftsInChat: e.target.checked })}
+                  onChange={(e) => patchCustom({ showGiftsInChat: e.target.checked })}
                   className="accent-indigo-500"
                 />
                 <span>Info Gift/Donasi</span>
@@ -823,23 +679,22 @@ export function ChatCustomizerSidebarControls({
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={Boolean(chatCustom.showFollowShareInChat)}
-                  onChange={(e) => updateField({ showFollowShareInChat: e.target.checked })}
+                  checked={!!chatCustom.showFollowShareInChat}
+                  onChange={(e) => patchCustom({ showFollowShareInChat: e.target.checked })}
                   className="accent-indigo-500"
                 />
-                <span>Follow &amp; Share</span>
+                <span>Follow & Share</span>
               </label>
               <label className="flex items-center gap-1.5 col-span-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={Boolean(chatCustom.showJoinInChat)}
-                  onChange={(e) => updateField({ showJoinInChat: e.target.checked })}
+                  checked={!!chatCustom.showJoinInChat}
+                  onChange={(e) => patchCustom({ showJoinInChat: e.target.checked })}
                   className="accent-indigo-500"
                 />
                 <span>Tampilkan Orang Join/Mampir di Chat</span>
               </label>
             </div>
-
             <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80">
               <div>
                 <label className="block text-[9px] text-slate-400">Jarak (px)</label>
@@ -848,7 +703,7 @@ export function ChatCustomizerSidebarControls({
                   min="1"
                   max="20"
                   value={chatCustom.itemGap ?? 5}
-                  onChange={(e) => updateField({ itemGap: Number(e.target.value) || 4 })}
+                  onChange={(e) => patchCustom({ itemGap: Number(e.target.value) || 4 })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded px-2 py-1 text-[11px] font-mono text-white"
                 />
               </div>
@@ -859,7 +714,7 @@ export function ChatCustomizerSidebarControls({
                   min="3"
                   max="25"
                   value={chatCustom.maxMessages ?? 12}
-                  onChange={(e) => updateField({ maxMessages: Number(e.target.value) || 10 })}
+                  onChange={(e) => patchCustom({ maxMessages: Number(e.target.value) || 10 })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded px-2 py-1 text-[11px] font-mono text-white"
                 />
               </div>
@@ -870,7 +725,7 @@ export function ChatCustomizerSidebarControls({
                   min="0"
                   max="120"
                   value={chatCustom.fadeOutSec ?? 0}
-                  onChange={(e) => updateField({ fadeOutSec: Math.max(0, Number(e.target.value) || 0) })}
+                  onChange={(e) => patchCustom({ fadeOutSec: Math.max(0, Number(e.target.value) || 0) })}
                   className="w-full bg-[#0B0D14] border border-slate-800 rounded px-2 py-1 text-[11px] font-mono text-white"
                 />
               </div>
@@ -883,34 +738,29 @@ export function ChatCustomizerSidebarControls({
 }
 
 /**
- * Panel Kanan: Live Preview Real-Time untuk Mode Polos / Custom Chat
+ * Kanvas Pratinjau Kanan Split-Modal untuk Gaya Polos & Full Customizer
  */
-export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep, previewTriggerKey, platforms }) {
+export function ChatCustomLiveStage({
+  chatCustom,
+  scale,
+  animClass,
+  previewStep,
+  previewTriggerKey
+}) {
   const cfg = { ...DEFAULT_CHAT_CUSTOM, ...(chatCustom || {}) };
-  const fontCss = getFontFamilyCss(cfg.fontFamily);
-  const shadowCss = getTextShadowCss(cfg.textShadow);
+  const fontCss = resolveFontFamily(cfg.fontFamily);
+  const shadowCss = resolveTextShadow(cfg.textShadow);
   const bgCss = cfg.bgEnabled ? hexToRgba(cfg.bgColor || '#0b0e16', cfg.bgOpacity ?? 55) : 'transparent';
   const borderCss = cfg.borderEnabled
     ? `${Math.max(1, Number(cfg.borderWidth) || 1)}px solid ${hexToRgba(cfg.borderColor || '#ffffff', cfg.borderOpacity ?? 25)}`
     : 'none';
 
-  const platAllowed = (platBadge) => {
-    if (!platforms) return true;
-    if (platBadge === 'TK') return platforms.tiktok !== false;
-    if (platBadge === 'YT') return platforms.youtube !== false;
-    if (platBadge === 'TW') return platforms.twitch !== false;
-    return true;
-  };
-
-  const poolFiltered = PREVIEW_STREAM_MESSAGES.filter((m) => platAllowed(m.plat));
-  const activePool = poolFiltered.length > 0 ? poolFiltered : PREVIEW_STREAM_MESSAGES.slice(0, 1);
-
-  // Ambil 4 baris berputar dari pool supaya terlihat hidup seperti stream sungguhan
   const visibleRows = [];
-  for (let i = 0; i < Math.min(4, activePool.length); i++) {
-    const item = activePool[(previewStep + i) % activePool.length];
-    if (item.type === 'gift' && cfg.showGiftsInChat === false) continue;
-    visibleRows.push(item);
+  for (let i = 0; i < 4; i++) {
+    const row = PREVIEW_ROWS[(previewStep + i) % PREVIEW_ROWS.length];
+    if (row.type !== 'gift' || cfg.showGiftsInChat !== false) {
+      visibleRows.push(row);
+    }
   }
 
   return (
@@ -926,17 +776,14 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
     >
       {visibleRows.map((row, idx) => {
         const isNewest = idx === visibleRows.length - 1;
-        const isGiftRow = row.type === 'gift';
-        const isColorfulGift = isGiftRow && cfg.eventStyleMode === 'colorful';
+        const isGift = row.type === 'gift';
+        const isColorfulGift = isGift && cfg.eventStyleMode === 'colorful';
 
         let nameColor = cfg.usernameColor || '#ffffff';
-        if (cfg.usernameColorMode === 'random') {
-          nameColor = getConsistentUserColor(row.user);
-        } else if (cfg.usernameColorMode === 'platform') {
-          nameColor = row.platColor;
-        }
+        if (cfg.usernameColorMode === 'random') nameColor = hashUserColor(row.user);
+        else if (cfg.usernameColorMode === 'platform') nameColor = row.platColor;
 
-        const itemBoxStyle = isColorfulGift
+        const rowStyle = isColorfulGift
           ? {
               background: 'linear-gradient(135deg, rgba(58,36,6,0.96), rgba(28,16,6,0.97))',
               border: '2px solid #fbbf24',
@@ -948,10 +795,7 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
               background: bgCss,
               border: borderCss,
               borderRadius: `${cfg.borderRadius ?? 10}px`,
-              padding:
-                cfg.bgEnabled || cfg.borderEnabled
-                  ? `${cfg.paddingY ?? 5}px ${cfg.paddingX ?? 10}px`
-                  : '1px 2px',
+              padding: cfg.bgEnabled || cfg.borderEnabled ? `${cfg.paddingY ?? 5}px ${cfg.paddingX ?? 10}px` : '1px 2px',
               backdropFilter: cfg.bgEnabled && cfg.glassBlur ? 'blur(14px)' : 'none',
               width: cfg.fitContent ? 'fit-content' : '100%',
               maxWidth: '100%'
@@ -960,7 +804,7 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
         return (
           <div
             key={isNewest ? `newest-${previewTriggerKey}` : `row-${idx}-${row.user}`}
-            style={itemBoxStyle}
+            style={rowStyle}
             className={`${isNewest ? animClass : ''} transition-all`}
           >
             {cfg.layout === 'inline' && !isColorfulGift ? (
@@ -980,25 +824,20 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
                     </span>
                   )}
                   <span
-                    style={{
-                      color: nameColor,
-                      fontSize: `${cfg.fontSize || 15}px`,
-                      textShadow: shadowCss
-                    }}
+                    style={{ color: nameColor, fontSize: `${cfg.fontSize || 15}px`, textShadow: shadowCss }}
                     className="font-extrabold mr-1.5"
                   >
-                    {row.user}
-                    {cfg.showColon !== false ? ':' : ''}
+                    {row.user}{cfg.showColon === false ? '' : ':'}
                   </span>
                   <span
                     style={{
-                      color: isGiftRow ? '#fde047' : cfg.textColor || '#ffffff',
+                      color: isGift ? '#fde047' : (cfg.textColor || '#ffffff'),
                       fontSize: `${cfg.fontSize || 15}px`,
                       fontWeight: cfg.fontWeight || 700,
                       textShadow: shadowCss
                     }}
                   >
-                    {isGiftRow ? `💰 ${row.text}` : row.text}
+                    {isGift ? `💰 ${row.text}` : row.text}
                   </span>
                 </div>
               </div>
@@ -1020,11 +859,7 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
                       </span>
                     )}
                     <span
-                      style={{
-                        color: nameColor,
-                        fontSize: `${Math.max(11, (cfg.fontSize || 15) - 1)}px`,
-                        textShadow: shadowCss
-                      }}
+                      style={{ color: nameColor, fontSize: `${Math.max(11, (cfg.fontSize || 15) - 1)}px`, textShadow: shadowCss }}
                       className="font-extrabold"
                     >
                       {row.user}
@@ -1055,3 +890,5 @@ export function ChatCustomLiveStage({ chatCustom, scale, animClass, previewStep,
     </div>
   );
 }
+
+export default ChatCustomLeftPanel;

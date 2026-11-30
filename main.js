@@ -1,17 +1,14 @@
 /**
- * Vexora Stream - Desktop Application (Electron Main Process - Ultra-Light Edition)
- * Dilengkapi V8 Memory Cap, System Tray Mode (Zero-UI RAM Saver), & Background Server Port 3333.
+ * Vexora Stream v1.1.1 - Desktop Application (Electron Main Process)
+ * Standalone Desktop App (.exe) dengan System Tray Low-RAM Mode:
+ * Saat jendela ditutup, Chromium Renderer dihancurkan (~200+ MB RAM bebas)
+ * sementara server OBS port 3333 & koneksi Live tetap berjalan di latar belakang.
  */
 
 const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
-
-// Optimisasi Chromium & V8 agar hemat RAM saat bermain game berat + OBS
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
-app.commandLine.appendSwitch('disable-background-networking');
-app.commandLine.appendSwitch('disable-component-update');
-app.commandLine.appendSwitch('disable-domain-reliability');
+const APP_VERSION = require('./package.json').version || '1.1.1';
 
 // Cegah multi-instance (hanya 1 instance Vexora Stream yang berjalan)
 const gotTheLock = app.requestSingleInstanceLock();
@@ -24,7 +21,7 @@ if (!gotTheLock) {
   let isQuitting = false;
   let trayNoticeShown = false;
 
-  // Pastikan folder data user writable di AppData
+  // Pastikan folder data user writable di %APPDATA% (aman saat auto-upgrade installer)
   try {
     const userDataPath = path.join(app.getPath('userData'), 'data');
     if (!fs.existsSync(userDataPath)) {
@@ -42,6 +39,7 @@ if (!gotTheLock) {
   const serverUrl = `http://localhost:${activePort}`;
   const dockUrl = `${serverUrl}/dock`;
   const overlayUrl = `${serverUrl}/overlay/all-in-one`;
+  const iconPath = path.join(__dirname, 'assets', 'icon.ico');
 
   function waitForLocalServer(retries = 30) {
     return new Promise((resolve) => {
@@ -64,136 +62,91 @@ if (!gotTheLock) {
     });
   }
 
-  function getAppIcon() {
-    const unpackedIco = path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'assets', 'icon.ico');
-    if (fs.existsSync(unpackedIco)) {
-      return nativeImage.createFromPath(unpackedIco);
-    }
-    const icoPath = path.join(__dirname, 'assets', 'icon.ico');
-    if (fs.existsSync(icoPath)) {
-      return nativeImage.createFromPath(icoPath);
-    }
-    // Fallback ikon 16x16 ungu-indigo ringan jika file icon.ico belum ada
-    const svgDataUrl =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAEKADAAQAAAABAAAAEAAAAAA0VXHyAAAAPUlEQVQ4EWNkYPj/n4ECwMRABaBqAA5N6OLoBqCbQKwB2Awg1gBiDSDWAGININYAYg0YNYBh1ABiDSDWAAAmhAQRN599sQAAAABJRU5ErkJggg==';
-    return nativeImage.createFromDataURL(svgDataUrl);
-  }
-
-  function enterLowRamTrayMode() {
+  function reopenStudioWindow() {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      // Hancurkan proses Chromium Renderer sepenuhnya (membebaskan ~250MB+ RAM & 100% GPU UI)
-      // sementara server localhost:3333 tetap melayani OBS Overlay & OBS Dock!
-      mainWindow.destroy();
-      mainWindow = null;
-    }
-    updateTrayMenu();
-
-    if (tray && !trayNoticeShown && process.platform === 'win32') {
-      trayNoticeShown = true;
-      try {
-        tray.displayBalloon({
-          title: 'Vexora Mode Hemat RAM Aktif',
-          content: 'Jendela Studio ditutup untuk menghemat ~250MB RAM. Server OBS tetap jalan di System Tray!'
-        });
-      } catch (_) {}
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    } else {
+      createMainWindow();
     }
   }
 
-  function updateTrayMenu() {
-    if (!tray) return;
-    const isWindowOpen = Boolean(mainWindow && !mainWindow.isDestroyed());
-    const contextMenu = Menu.buildFromTemplate([
-      {
-        label: isWindowOpen ? 'Tampilkan Vexora Studio' : 'Buka Kembali Vexora Studio',
-        click: () => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-          } else {
-            createMainWindow();
-          }
-        }
-      },
-      {
-        label: 'Mode Hemat RAM (Tutup UI, Server Tetap Jalan)',
-        enabled: isWindowOpen,
-        click: () => enterLowRamTrayMode()
-      },
-      { type: 'separator' },
-      {
-        label: 'Salin Link OBS Overlay',
-        click: () => clipboard.writeText(overlayUrl)
-      },
-      {
-        label: 'Salin Link OBS Dock',
-        click: () => clipboard.writeText(dockUrl)
-      },
-      { type: 'separator' },
-      {
-        label: 'Keluar Sepenuhnya (Matikan Server)',
-        click: () => {
-          isQuitting = true;
-          app.quit();
-        }
-      }
-    ]);
-    tray.setContextMenu(contextMenu);
-  }
-
-  function setupSystemTray() {
+  function createSystemTray() {
     if (tray) return;
     try {
-      tray = new Tray(getAppIcon());
-      tray.setToolTip('Vexora Stream — Live Server Aktif (Port 3333)');
-      tray.on('double-click', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          if (mainWindow.isMinimized()) mainWindow.restore();
-          mainWindow.show();
-          mainWindow.focus();
-        } else {
-          createMainWindow();
-        }
-      });
+      const trayImg = fs.existsSync(iconPath)
+        ? nativeImage.createFromPath(iconPath)
+        : nativeImage.createEmpty();
+      tray = new Tray(trayImg);
+      tray.setToolTip(`Vexora Stream v${APP_VERSION} — Server OBS Aktif (Port 3333)`);
+
+      const updateTrayMenu = () => {
+        const contextMenu = Menu.buildFromTemplate([
+          {
+            label: 'Buka Vexora Studio',
+            click: () => reopenStudioWindow()
+          },
+          { type: 'separator' },
+          {
+            label: 'Salin Link OBS All-in-One Overlay',
+            click: () => clipboard.writeText(overlayUrl)
+          },
+          {
+            label: 'Salin Link OBS Custom Dock',
+            click: () => clipboard.writeText(dockUrl)
+          },
+          { type: 'separator' },
+          {
+            label: 'Keluar Sepenuhnya (Matikan Server)',
+            click: () => {
+              isQuitting = true;
+              app.quit();
+            }
+          }
+        ]);
+        tray.setContextMenu(contextMenu);
+      };
+
       updateTrayMenu();
+      tray.on('click', () => reopenStudioWindow());
+      tray.on('double-click', () => reopenStudioWindow());
     } catch (err) {
       console.warn('[Main] Gagal membuat System Tray:', err.message);
+      tray = null;
     }
   }
 
   async function createMainWindow() {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
       return;
     }
 
-    const iconPath = path.join(__dirname, 'assets', 'icon.ico');
     mainWindow = new BrowserWindow({
-      width: 1320,
+      width: 1340,
       height: 860,
       minWidth: 960,
       minHeight: 650,
-      title: 'Vexora Stream — Unified Live Suite (TikTok + YouTube + Twitch)',
+      title: `Vexora Stream v${APP_VERSION} — Unified Live & Donation Suite`,
       icon: fs.existsSync(iconPath) ? iconPath : undefined,
-      backgroundColor: '#0a0d14',
+      backgroundColor: '#0B0D14',
       show: false,
       webPreferences: {
         nodeIntegration: false,
         contextIsolation: true,
-        backgroundThrottling: true,
-        spellcheck: false
+        backgroundThrottling: true
       }
     });
 
     await waitForLocalServer();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.loadURL(serverUrl);
 
     mainWindow.once('ready-to-show', () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.show();
-        updateTrayMenu();
       }
     });
 
@@ -204,17 +157,27 @@ if (!gotTheLock) {
       return { action: 'deny' };
     });
 
-    // Saat klik tombol silang (X), masuk ke Mode Hemat RAM di System Tray agar live OBS tidak terputus
+    // System Tray Low-RAM Mode:
+    // Menutup jendela menghancurkan Chromium Renderer (~200+ MB RAM bebas)
+    // sementara server OBS port 3333 tetap menyala di System Tray!
     mainWindow.on('close', (event) => {
       if (!isQuitting && tray) {
         event.preventDefault();
-        enterLowRamTrayMode();
-      }
-    });
+        const winToDestroy = mainWindow;
+        mainWindow = null;
+        winToDestroy.destroy();
 
-    mainWindow.on('closed', () => {
-      mainWindow = null;
-      updateTrayMenu();
+        if (!trayNoticeShown && typeof tray.displayBalloon === 'function') {
+          trayNoticeShown = true;
+          try {
+            tray.displayBalloon({
+              iconType: 'info',
+              title: 'Vexora Stream — Mode Hemat RAM Aktif',
+              content: 'Jendela Studio ditutup untuk menghemat ~200MB RAM. Server OBS Port 3333 & Live Engine tetap aktif di System Tray!'
+            });
+          } catch (_) {}
+        }
+      }
     });
 
     createAppMenu();
@@ -225,12 +188,6 @@ if (!gotTheLock) {
       {
         label: 'File',
         submenu: [
-          {
-            label: 'Mode Hemat RAM (Simpan ke System Tray)',
-            accelerator: 'CmdOrCtrl+M',
-            click: () => enterLowRamTrayMode()
-          },
-          { type: 'separator' },
           {
             label: 'Buka OBS Multi-Chat Dock di Browser',
             click: () => shell.openExternal(dockUrl)
@@ -268,6 +225,16 @@ if (!gotTheLock) {
           },
           { type: 'separator' },
           {
+            label: 'Masuk ke System Tray (Hemat RAM)',
+            click: () => {
+              if (mainWindow && !mainWindow.isDestroyed() && tray) {
+                const win = mainWindow;
+                mainWindow = null;
+                win.destroy();
+              }
+            }
+          },
+          {
             label: 'Keluar Sepenuhnya',
             accelerator: 'CmdOrCtrl+Q',
             click: () => {
@@ -297,31 +264,37 @@ if (!gotTheLock) {
           {
             label: 'Panduan Pasang di OBS Studio',
             click: () => {
-              if (!mainWindow || mainWindow.isDestroyed()) return;
-              dialog.showMessageBox(mainWindow, {
-                type: 'info',
-                title: 'Panduan OBS Studio',
-                message: 'Cara Menggunakan di OBS Studio:\n\n' +
-                  '1. OBS Live Chat Dock:\n' +
-                  '   Buka OBS -> Menu Docks -> Custom Browser Docks...\n' +
-                  '   Beri nama: "Vexora Chat"\n' +
-                  `   Masukkan URL: ${dockUrl}\n\n` +
-                  '2. OBS Overlay (Chat / Gift Alerts / Goals):\n' +
-                  '   Di OBS Sources -> Klik (+) -> Browser\n' +
-                  `   Masukkan URL: ${overlayUrl}\n` +
-                  '   Width: 1920, Height: 1080, centang "Shutdown source when not visible"'
-              });
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                dialog.showMessageBox(mainWindow, {
+                  type: 'info',
+                  title: 'Panduan OBS Studio',
+                  message:
+                    'Cara Menggunakan di OBS Studio:\n\n' +
+                    '1. OBS Live Chat Dock:\n' +
+                    '   Buka OBS -> Menu Docks -> Custom Browser Docks...\n' +
+                    '   Beri nama: "Vexora Chat"\n' +
+                    `   Masukkan URL: ${dockUrl}\n\n` +
+                    '2. OBS Overlay (Chat / Gift Alerts / Goals):\n' +
+                    '   Di OBS Sources -> Klik (+) -> Browser\n' +
+                    `   Masukkan URL: ${overlayUrl}\n` +
+                    '   Width: 1920, Height: 1080'
+                });
+              }
             }
           },
           {
             label: 'Tentang Vexora Stream',
             click: () => {
-              if (!mainWindow || mainWindow.isDestroyed()) return;
-              dialog.showMessageBox(mainWindow, {
-                type: 'info',
-                title: 'Tentang Vexora Stream',
-                message: 'Vexora Stream v1.1.0 (Ultra-Light Edition)\nUnified Streaming Suite untuk TikTok LIVE + YouTube Live + Twitch Live simultan.\n\n© 2026 Vexora Studios.'
-              });
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                dialog.showMessageBox(mainWindow, {
+                  type: 'info',
+                  title: 'Tentang Vexora Stream',
+                  message:
+                    `Vexora Stream v${APP_VERSION}\n` +
+                    'Unified Multi-Live (TikTok + YouTube + Twitch) & Indonesian Donation Suite (Saweria, Sociabuzz, Trakteer, BagiBagi, Tako, KaryaKarsa).\n\n' +
+                    '© 2026 Vexora Studios.'
+                });
+              }
             }
           }
         ]
@@ -332,33 +305,27 @@ if (!gotTheLock) {
     Menu.setApplicationMenu(menu);
   }
 
-  app.on('second-instance', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    } else {
-      createMainWindow();
-    }
-  });
-
-  app.whenReady().then(() => {
-    setupSystemTray();
-    createMainWindow();
-
-    app.on('activate', () => {
-      if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
-    });
-  });
-
-  // Pastikan saat installer upgrade atau sistem meminta quit, aplikasi benar-benar tertutup rapi (tidak tertahan di Tray)
   app.on('before-quit', () => {
     isQuitting = true;
   });
 
-  // Jangan matikan server jika hanya menutup window ke System Tray
+  app.on('second-instance', () => {
+    reopenStudioWindow();
+  });
+
+  app.whenReady().then(() => {
+    createSystemTray();
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    });
+  });
+
+  // Tetap hidup di System Tray saat jendela ditutup (kecuali user klik Keluar Sepenuhnya)
   app.on('window-all-closed', () => {
     if (isQuitting || !tray) {
+      isQuitting = true;
       app.quit();
     }
   });

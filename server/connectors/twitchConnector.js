@@ -47,6 +47,7 @@ class TwitchConnector {
     this.autoReconnect = true;
     this.reconnectTimer = null;
     this.viewerPollTimer = null;
+    this.lastFollowerCount = null;
   }
 
   parseChannel(input) {
@@ -238,15 +239,43 @@ class TwitchConnector {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            query: `query($login: String!) { user(login: $login) { stream { viewersCount } } }`,
+            query: `query($login: String!) { user(login: $login) { followers { totalCount } stream { viewersCount } } }`,
             variables: { login: channel }
           })
         });
         if (res.ok) {
           const json = await res.json();
-          const viewers = Number(json?.data?.user?.stream?.viewersCount) || 0;
+          const userNode = json?.data?.user;
+          const viewers = Number(userNode?.stream?.viewersCount) || 0;
+          const followersCount = typeof userNode?.followers?.totalCount === 'number' ? userNode.followers.totalCount : null;
+
           if (this.isConnected && this.currentChannel === channel) {
             queueManager.setTwitchStatus(true, channel, viewers);
+
+            if (followersCount !== null) {
+              if (this.lastFollowerCount !== null && followersCount > this.lastFollowerCount) {
+                const diff = Math.min(3, followersCount - this.lastFollowerCount);
+                for (let i = 0; i < diff; i++) {
+                  queueManager.addEvent({
+                    id: `tw_follow_${Date.now()}_${i}`,
+                    platform: 'twitch',
+                    type: 'follow',
+                    user: {
+                      id: 'tw_new_follower',
+                      username: 'twitch_follower',
+                      nickname: 'Follower Twitch Baru',
+                      avatar: 'https://api.dicebear.com/9.x/initials/svg?seed=TwitchFollow&backgroundColor=9146ff',
+                      badges: []
+                    },
+                    content: {
+                      text: `💜 Baru saja Follow channel #${channel} di Twitch!`
+                    },
+                    timestamp: Date.now()
+                  });
+                }
+              }
+              this.lastFollowerCount = followersCount;
+            }
           }
         }
       } catch (_) {
@@ -259,6 +288,7 @@ class TwitchConnector {
   }
 
   stopViewerPolling() {
+    this.lastFollowerCount = null;
     if (this.viewerPollTimer) {
       clearInterval(this.viewerPollTimer);
       this.viewerPollTimer = null;

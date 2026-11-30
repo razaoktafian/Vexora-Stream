@@ -1,7 +1,6 @@
 /**
- * Vexora Stream - Rules, Goals, Commands & Moderation Manager
- * Mengatur Multi Gift Rules, Custom Chat Commands, Goals Tracker, Leaderboard, dan Moderasi Kata.
- * Dioptimisasi dengan non-blocking debounced disk I/O, persistent leaderboard, & precompiled regex.
+ * Vexora Stream - Rules, Goals, Commands, Audio/Customizer & Persistent Leaderboard Manager (v1.1.0)
+ * Dilengkapi Non-Blocking Debounced Async Disk I/O + Sync Exit Flush & Precompiled Profanity RegExp.
  */
 
 const fs = require('fs');
@@ -10,18 +9,17 @@ const path = require('path');
 const dataDir = process.env.VEXORA_DATA_DIR || path.join(__dirname, '../data');
 const CONFIG_PATH = path.join(dataDir, 'streamConfig.json');
 const LEADERBOARD_PATH = path.join(dataDir, 'sessionLeaderboard.json');
+const UPLOADS_DIR = path.join(dataDir, 'uploads');
 
-// Pastikan folder data ada
 try {
-  if (!dataDir.includes('app.asar') && !fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  if (!dataDir.includes('app.asar')) {
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   }
-} catch (e) {
-  // Abaikan
-}
+} catch (_) {}
 
-function escapeRegex(str) {
-  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 class RulesManager {
@@ -30,10 +28,15 @@ class RulesManager {
     const defaultStreamPlats = { tiktok: true, youtube: true, twitch: true };
 
     this.config = {
-      // 0. Platform Streaming Utama yang Digunakan Streamer (Bisa ON/OFF jika tidak memakai semua platform)
       activePlatforms: { ...defaultStreamPlats },
 
-      // 1. Multi Gift Rules
+      followSubSources: {
+        tiktokFollow: true,      // 🎵 TikTok Follower Baru (Gratis)
+        tiktokSub: true,         // ⭐ TikTok Subscribe / Super Fan
+        youtubeMembership: true, // ▶️ YouTube Subscribe / Membership
+        twitchSub: true          // 💜 Twitch Subscribe / Resub / Gift Sub
+      },
+
       giftRules: [
         {
           id: 'rule_rose',
@@ -61,56 +64,30 @@ class RulesManager {
         },
         {
           id: 'rule_superchat',
-          name: 'YouTube Super Chat',
+          name: 'YouTube Super Chat & Donasi',
           giftTrigger: 'superchat',
           minCoins: 1,
           soundEffect: 'siren',
           mediaUrl: 'https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif',
-          alertText: '💰 SUPER CHAT DITERIMA! {user} mendonasikan {amount}!',
+          alertText: '💰 DONASI DITERIMA! {user} mengirim {amount}!',
           duration: 6,
           enabled: true,
           platforms: { ...defaultPlats }
         }
       ],
 
-      // 2. Goal & Counter Tracker
       goals: {
-        giftGoal: {
-          enabled: true,
-          title: 'Target Koin Live',
-          current: 0,
-          target: 1000,
-          unit: 'Coins'
-        },
-        donationGoal: {
-          enabled: true,
-          title: 'Target Donasi Saweran',
-          current: 0,
-          target: 500000,
-          unit: 'IDR'
-        },
-        likeGoal: {
-          enabled: true,
-          title: 'Target Likes',
-          current: 0,
-          target: 5000,
-          unit: 'Likes'
-        },
-        followerGoal: {
-          enabled: false,
-          title: 'Target Follower Baru',
-          current: 0,
-          target: 50,
-          unit: 'Followers'
-        }
+        giftGoal: { enabled: true, title: 'Target Koin Live', current: 0, target: 1000, unit: 'Coins' },
+        donationGoal: { enabled: true, title: 'Target Donasi Saweran', current: 0, target: 500000, unit: 'IDR' },
+        likeGoal: { enabled: true, title: 'Target Likes', current: 0, target: 5000, unit: 'Likes' },
+        followerGoal: { enabled: false, title: 'Target Follower Baru', current: 0, target: 50, unit: 'Followers' }
       },
 
-      // 3. Custom Chat Commands (contoh: !discord, !sosmed)
       commands: [
         {
           id: 'cmd_discord',
           trigger: '!discord',
-          actionType: 'banner', // 'banner', 'tts', 'sound'
+          actionType: 'banner',
           response: 'Gabung ke Komunitas Discord kita di: discord.gg/vexorastream',
           cooldownSec: 5,
           enabled: true,
@@ -120,7 +97,7 @@ class RulesManager {
           id: 'cmd_sosmed',
           trigger: '!sosmed',
           actionType: 'banner',
-          response: 'Follow TikTok & YouTube kita ya guys! Jangan lupa share siaran ini!',
+          response: 'Follow TikTok, YouTube & Twitch kita ya guys! Jangan lupa bantu share!',
           cooldownSec: 5,
           enabled: true,
           platforms: { ...defaultStreamPlats }
@@ -136,143 +113,69 @@ class RulesManager {
         }
       ],
 
-      // 4. Queue, Cooldown & Moderasi
       moderation: {
         bannedWords: ['kasar', 'anjing', 'babi', 'tolol', 'spamlink'],
         cooldownSeconds: 3,
         autoFilterProfanity: true,
-        ttsMinCoins: 0 // 0 = semua chat, >0 = hanya gift/donatur
+        ttsMinCoins: 0
       },
 
-      // 5. Tema & Kustomisasi Overlay
       overlayTheme: {
-        stylePreset: 'cyber', // 'cyber', 'neon', 'minimal'
-        chatPosition: 'bottom-left', // 'bottom-left', 'bottom-right', 'top-left', 'top-right'
+        stylePreset: 'cyber',
+        chatPosition: 'bottom-left',
         fontSize: '14px',
         opacity: 0.9,
         showPlatformBadge: true,
         showGoals: true,
         showLeaderboard: true,
-        chatFadeDelaySec: 20,
-        ecoMode: false
+        chatFadeDelaySec: 20
       },
 
-      // 5B. Full Customizer Khusus Chat Box Overlay (Termasuk Mode Polos Stream Besar)
-      chatOverlayCustom: {
-        enabled: false,
-        preset: 'clean-stream',
-        layout: 'inline', // 'inline' (Nama: Pesan) | 'stacked' (Nama di atas, Pesan di bawah)
-        align: 'left', // 'left' | 'right'
-        fitContent: true,
-        bgEnabled: false, // false = 100% Polos Transparan
-        bgColor: '#0b0e16',
-        bgOpacity: 55,
-        glassBlur: false,
-        borderEnabled: false,
-        borderColor: '#ffffff',
-        borderOpacity: 20,
-        borderWidth: 1,
-        borderRadius: 12,
-        paddingY: 4,
-        paddingX: 8,
-        fontFamily: 'jakarta', // 'jakarta' | 'inter' | 'montserrat' | 'mono' | 'arcade'
-        fontSize: 15,
-        fontWeight: 700,
-        textColor: '#ffffff',
-        textShadow: 'outline', // 'none' | 'soft' | 'strong' | 'outline'
-        usernameColorMode: 'random', // 'random' | 'custom' | 'platform'
-        usernameColor: '#ffffff',
-        showColon: true,
-        showAvatar: false,
-        showBadge: true,
-        eventStyleMode: 'minimal', // 'minimal' (ikut polos) | 'colorful' (kartu emas/hijau/ungu)
-        showGiftsInChat: true,
-        showFollowShareInChat: false,
-        showJoinInChat: false,
-        itemGap: 5,
-        maxMessages: 12,
-        fadeOutSec: 15, // Default 15 detik hilang otomatis (isi 0 jika ingin permanen sampai terdorong pesan baru)
-        platforms: { ...defaultStreamPlats }
+      // Integrasi Donasi Indonesia
+      donations: {
+        saweriaStreamKey: '',
+        webhookToken: '',
+        coinRateIdr: 100, // Rp 100 = 1 Koin
+        ttsEnabled: true
       },
 
-      // 6. Status Engine & Konfigurasi Widget Modular
-      engineActive: true,
-      ttsSettings: {
-        enabled: true,
-        voice: 'Gadis (Wanita Lembut)',
-        platforms: { ...defaultPlats }
-      },
-
-      // 6B. Sistem Audio & Notifikasi Manual per Event (Streamer Only vs Live OBS + Filter TT/YT/TW)
-      soundNotifications: {
-        streamerDeviceId: 'default',
+      // Kontrol Suara Manual, Audio Privat Streamer & Media Alert (.gif/.webm/.mp4)
+      soundAlerts: {
+        audioOutputDeviceId: 'default',
+        strictQueue: true,
+        followerMediaUrl: '',
+        defaultGiftMediaUrl: '',
         events: {
-          join: {
-            enabled: false,
-            sound: 'soft-pop',
-            volume: 70,
-            target: 'streamer', // 'streamer' | 'obs' | 'both'
-            cooldownSec: 4,
-            queue: false,
-            platforms: { ...defaultStreamPlats }
-          },
-          share: {
-            enabled: true,
-            sound: 'share-bell',
-            volume: 85,
-            target: 'streamer',
-            cooldownSec: 2,
-            queue: false,
-            platforms: { ...defaultStreamPlats }
-          },
-          chat: {
-            enabled: false,
-            sound: 'ding',
-            volume: 55,
-            target: 'streamer',
-            cooldownSec: 5,
-            queue: false,
-            platforms: { ...defaultStreamPlats }
-          },
-          follow: {
-            enabled: true,
-            sound: 'follow-sparkle',
-            volume: 85,
-            target: 'obs',
-            cooldownSec: 0,
-            queue: true,
-            platforms: { tiktok: true, youtube: true, twitch: true }
-          },
-          subscribe: {
-            enabled: true,
-            sound: 'fanfare',
-            volume: 90,
-            target: 'obs',
-            cooldownSec: 0,
-            queue: true,
-            platforms: { tiktok: true, youtube: true, twitch: true }
-          },
-          gift: {
-            enabled: true,
-            sound: 'fanfare',
-            volume: 95,
-            target: 'obs',
-            cooldownSec: 0,
-            queue: true,
-            platforms: { ...defaultPlats }
-          }
+          join:      { enabled: true,  preset: 'soft_pop',      customUrl: '', volume: 60, cooldownSec: 4, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
+          share:     { enabled: true,  preset: 'emerald_bell',  customUrl: '', volume: 75, cooldownSec: 3, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
+          chat:      { enabled: false, preset: 'cyber_blip',    customUrl: '', volume: 50, cooldownSec: 2, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
+          follow:    { enabled: true,  preset: 'level_up',      customUrl: '', volume: 85, cooldownSec: 2, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true } },
+          subscribe: { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true } },
+          gift:      { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true, donation: true } }
         }
       },
 
-      // 6B-2. Pilih Mandiri Sumber Follower & Subscriber yang Diaktifkan (ON/OFF per Platform)
-      followSubSources: {
-        tiktokFollow: true,      // 🎵 TikTok Follower Baru (Gratis)
-        tiktokSub: true,         // ⭐ TikTok Subscribe / Super Fan (Berbayar)
-        youtubeMembership: true, // ▶️ YouTube Membership (Gabung Member Berbayar)
-        twitchSub: true          // 💜 Twitch Subscribe / Resub / Gift Sub (Berbayar)
+      // Full Customizer Chat Box Overlay & Preset Streamer Besar
+      chatCustomizer: {
+        preset: 'default', // 'default' | 'polos-transparan' | 'polos-putih' | 'soft-pill' | 'custom'
+        layout: 'stacked', // 'inline' | 'stacked'
+        bgColor: '#0e1118',
+        bgOpacity: 88,
+        borderOpacity: 16,
+        borderRadius: 18,
+        fontFamily: 'Plus Jakarta Sans',
+        fontSize: 13,
+        fontWeight: 600,
+        textShadowMode: 'soft', // 'none' | 'soft' | 'pro-stroke' | 'neon-glow'
+        nameColorMode: 'unique', // 'unique' | 'platform' | 'custom'
+        customNameColor: '#38bdf8',
+        showAvatar: true,
+        showBadges: true,
+        plainEvents: false,
+        maxLines: 7,
+        autoHideSec: 18
       },
 
-      // 6C. Media GIF / Video (WebM/MP4/GIF) untuk Follower, Subscriber Berbayar, & Gift/Donasi
       alertMedia: {
         follow: {
           enabled: true,
@@ -296,76 +199,120 @@ class RulesManager {
           title: '👑 SULTAN GIFT & DONASI!',
           messageTemplate: '{user} memberikan {amount}!',
           durationSec: 5.5,
-          platforms: { ...defaultPlats }
+          platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
         }
       },
 
-      // 6D. Pustaka Upload Lokal (MP3/WAV & GIF/WebM/MP4)
       customUploads: {
         sounds: [],
         media: []
       },
 
-      // 6E. Konfigurasi Donasi Lokal Indonesia (Saweria, Sociabuzz, Trakteer, BagiBagi, Tako)
-      donationsConfig: {
-        saweriaStreamKey: '',
-        webhookToken: '',
-        coinRateIdr: 250
-      },
-      widgetConfigs: {
-        chat_box: { status: true, selectedTheme: 'dynamic-island', scale: 100, animation: 'spring-island', platforms: { ...defaultStreamPlats } },
-        dock_chat: { status: true, selectedTheme: 'cyber-purple', scale: 100, animation: 'cyber-slide', platforms: { ...defaultStreamPlats } },
-        spotlight_pin: { status: true, selectedTheme: 'dynamic-island', scale: 105, animation: 'spring-island', platforms: { ...defaultStreamPlats } },
-        gift_alert: { status: true, selectedTheme: 'royal-gold', scale: 100, animation: 'elastic-bounce', platforms: { ...defaultPlats } },
-        follow_alert: { status: true, selectedTheme: 'cyber-purple', scale: 100, animation: 'cyber-slide', platforms: { ...defaultStreamPlats } },
-        like_float: { status: true, selectedTheme: 'frosted-glass', scale: 100, animation: 'floating-glass', platforms: { ...defaultStreamPlats } },
-        goal_bar: { status: true, selectedTheme: 'cyber-purple', scale: 100, animation: 'spring-island', platforms: { ...defaultPlats } },
-        viewer_hud: { status: true, selectedTheme: 'dynamic-island', scale: 100, animation: 'floating-glass', platforms: { ...defaultStreamPlats } },
-        gift_rank: { status: false, selectedTheme: 'royal-gold', scale: 100, animation: 'elastic-bounce', topLimit: 5, platforms: { ...defaultStreamPlats } },
-        donation_rank: { status: false, selectedTheme: 'royal-gold', scale: 100, animation: 'elastic-bounce', topLimit: 5, platforms: { ...defaultPlats } },
-        like_rank: { status: false, selectedTheme: 'frosted-glass', scale: 100, animation: 'floating-glass', topLimit: 5, platforms: { ...defaultStreamPlats } }
+      chatOverlayCustom: {
+        enabled: false,
+        useThemeCard: true,
+        preset: 'popup-card',
+        layout: 'inline',
+        align: 'left',
+        fitContent: true,
+        bgEnabled: false,
+        bgColor: '#0b0e16',
+        bgOpacity: 55,
+        glassBlur: false,
+        borderEnabled: false,
+        borderColor: '#ffffff',
+        borderOpacity: 20,
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingY: 4,
+        paddingX: 8,
+        fontFamily: 'inter',
+        fontSize: 15,
+        fontWeight: 700,
+        textColor: '#ffffff',
+        textShadow: 'outline',
+        usernameColorMode: 'random',
+        usernameColor: '#ffffff',
+        showColon: true,
+        showAvatar: false,
+        showBadge: true,
+        eventStyleMode: 'minimal',
+        showGiftsInChat: true,
+        showFollowShareInChat: false,
+        showJoinInChat: false,
+        itemGap: 5,
+        maxMessages: 12,
+        fadeOutSec: 0,
+        platforms: { tiktok: true, youtube: true, twitch: true }
       },
 
-      // 7. API Keys Integrasi (misal EulerStream untuk TikTok Live signing)
+      ecoMode: false,
+      engineActive: true,
+      ttsSettings: {
+        enabled: true,
+        voice: 'Gadis (Wanita Lembut)',
+        platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
+      },
+
+      widgetConfigs: {
+        chat_box:      { status: true,  selectedTheme: 'popup-card',       scale: 100, animation: 'popup-bounce',    platforms: { tiktok: true, youtube: true, twitch: true } },
+        dock_chat:     { status: true,  selectedTheme: 'cyber-terminal',   scale: 100, animation: 'speed-whip',      platforms: { tiktok: true, youtube: true, twitch: true } },
+        spotlight_pin: { status: true,  selectedTheme: 'dynamic-island',   scale: 105, animation: '3d-flip',         platforms: { tiktok: true, youtube: true, twitch: true } },
+        gift_alert:    { status: true,  selectedTheme: 'sultan-crown',     scale: 100, animation: 'meteor-slam',     platforms: { tiktok: true, youtube: true, twitch: true, donation: true } },
+        follow_alert:  { status: true,  selectedTheme: 'achievement-pill', scale: 100, animation: 'speed-whip',      platforms: { tiktok: true, youtube: true, twitch: true } },
+        like_float:    { status: true,  selectedTheme: 'heart-fountain',   scale: 100, animation: 'popup-bounce',    platforms: { tiktok: true, youtube: true, twitch: true } },
+        goal_bar:      { status: true,  selectedTheme: 'liquid-aurora',    scale: 100, animation: 'hologram-glitch', platforms: { tiktok: true, youtube: true, twitch: true, donation: true } },
+        viewer_hud:    { status: true,  selectedTheme: 'viewer-visits',    scale: 100, animation: '3d-flip',         platforms: { tiktok: true, youtube: true, twitch: true } },
+        gift_rank:     { status: false, selectedTheme: 'prestige-carbon',  scale: 100, animation: 'vortex-spin',     topLimit: 5, platforms: { tiktok: true, youtube: true, twitch: true } },
+        donation_rank: { status: false, selectedTheme: 'liquid-aurora',    scale: 100, animation: 'popup-bounce',    topLimit: 5, platforms: { tiktok: true, youtube: true, twitch: true, donation: true } },
+        like_rank:     { status: false, selectedTheme: 'broadcast-pro',    scale: 100, animation: 'speed-whip',      topLimit: 5, platforms: { tiktok: true, youtube: true, twitch: true } }
+      },
+
       apiKeys: {
         eulerStream: process.env.SIGN_API_KEY || ''
       }
     };
 
-    // 3 Leaderboard Mandiri dengan persistensi disk (Gift Koin, Donasi Rupiah, & Tap-Tap Likes)
     this.leaderboard = {
-      topGifters: {}, // username -> { username, nickname, avatar, diamonds, platform }
-      topDonors: {},  // username -> { username, nickname, avatar, amountIdr, platform }
-      topLikers: {}   // username -> { username, nickname, avatar, likes, platform }
+      topGifters: {},
+      topDonors: {},
+      topLikers: {}
     };
 
-    this.cachedLeaderboardResult = { topGifters: [], topDonors: [], topLikers: [] };
-    this.leaderboardCacheDirty = true;
-
-    this.commandCooldowns = new Map(); // trigger -> timestamp
+    this.commandCooldowns = new Map();
     this.profanityRegex = null;
-
-    this._configSaveTimer = null;
-    this._leaderboardSaveTimer = null;
-    this._configDirty = false;
-    this._leaderboardDirty = false;
+    this.configDirty = false;
+    this.leaderboardDirty = false;
+    this.configWriteTimer = null;
+    this.lbWriteTimer = null;
 
     this.loadFromDisk();
-    this.rebuildProfanityRegex();
-    this.setupExitFlush();
+    this.compileProfanityRegex();
+
+    // Sync flush saat proses keluar agar tidak ada data hilang
+    process.on('exit', () => {
+      this.flushSync();
+    });
   }
 
-  rebuildProfanityRegex() {
-    const words = (this.config.moderation?.bannedWords || [])
+  getDataDir() {
+    return dataDir;
+  }
+
+  getUploadsDir() {
+    return UPLOADS_DIR;
+  }
+
+  compileProfanityRegex() {
+    const words = (this.config?.moderation?.bannedWords || [])
       .map((w) => String(w || '').trim())
       .filter(Boolean)
-      .map(escapeRegex);
+      .map(escapeRegExp);
 
     if (words.length === 0) {
       this.profanityRegex = null;
       return;
     }
-
     try {
       this.profanityRegex = new RegExp(`(${words.join('|')})`, 'gi');
     } catch (_) {
@@ -378,85 +325,75 @@ class RulesManager {
       if (fs.existsSync(CONFIG_PATH)) {
         const raw = fs.readFileSync(CONFIG_PATH, 'utf8');
         const parsed = JSON.parse(raw);
-        this.config = {
-          ...this.config,
-          ...parsed,
-          activePlatforms: { ...this.config.activePlatforms, ...(parsed.activePlatforms || {}) },
-          overlayTheme: { ...this.config.overlayTheme, ...(parsed.overlayTheme || {}) },
-          chatOverlayCustom: {
-            ...this.config.chatOverlayCustom,
-            ...(parsed.chatOverlayCustom || {}),
-            platforms: {
-              ...this.config.chatOverlayCustom.platforms,
-              ...(parsed.chatOverlayCustom?.platforms || {})
-            }
-          },
-          ttsSettings: {
-            ...this.config.ttsSettings,
-            ...(parsed.ttsSettings || {}),
-            platforms: {
-              ...this.config.ttsSettings.platforms,
-              ...(parsed.ttsSettings?.platforms || {})
-            }
-          },
-          goals: { ...this.config.goals, ...(parsed.goals || {}) },
-          moderation: { ...this.config.moderation, ...(parsed.moderation || {}) },
-          soundNotifications: {
-            ...this.config.soundNotifications,
-            ...(parsed.soundNotifications || {}),
-            events: Object.keys(this.config.soundNotifications.events).reduce((acc, evK) => {
-              acc[evK] = {
-                ...this.config.soundNotifications.events[evK],
-                ...(parsed.soundNotifications?.events?.[evK] || {}),
+          this.config = {
+            ...this.config,
+            ...parsed,
+            activePlatforms: { ...this.config.activePlatforms, ...(parsed.activePlatforms || {}) },
+            followSubSources: { ...this.config.followSubSources, ...(parsed.followSubSources || {}) },
+            goals: {
+              ...this.config.goals,
+              ...(parsed.goals || {})
+            },
+            donations: { ...this.config.donations, ...(parsed.donations || {}) },
+            alertMedia: {
+              follow: {
+                ...this.config.alertMedia.follow,
+                ...(parsed.alertMedia?.follow || {}),
+                platforms: { ...this.config.alertMedia.follow.platforms, ...(parsed.alertMedia?.follow?.platforms || {}) }
+              },
+              subscribe: {
+                ...this.config.alertMedia.subscribe,
+                ...(parsed.alertMedia?.subscribe || {}),
+                platforms: { ...this.config.alertMedia.subscribe.platforms, ...(parsed.alertMedia?.subscribe?.platforms || {}) }
+              },
+              defaultGift: {
+                ...this.config.alertMedia.defaultGift,
+                ...(parsed.alertMedia?.defaultGift || {}),
+                platforms: { ...this.config.alertMedia.defaultGift.platforms, ...(parsed.alertMedia?.defaultGift?.platforms || {}) }
+              }
+            },
+            customUploads: {
+              sounds: Array.isArray(parsed.customUploads?.sounds) ? parsed.customUploads.sounds : [],
+              media: Array.isArray(parsed.customUploads?.media) ? parsed.customUploads.media : []
+            },
+            soundAlerts: {
+              ...this.config.soundAlerts,
+              ...(parsed.soundAlerts || {}),
+              events: Object.keys(this.config.soundAlerts.events).reduce((acc, evK) => {
+                acc[evK] = {
+                  ...this.config.soundAlerts.events[evK],
+                  ...(parsed.soundAlerts?.events?.[evK] || {}),
+                  platforms: {
+                    ...this.config.soundAlerts.events[evK].platforms,
+                    ...(parsed.soundAlerts?.events?.[evK]?.platforms || {})
+                  }
+                };
+                return acc;
+              }, {})
+            },
+            ttsSettings: {
+              ...this.config.ttsSettings,
+              ...(parsed.ttsSettings || {}),
+              platforms: { ...this.config.ttsSettings.platforms, ...(parsed.ttsSettings?.platforms || {}) }
+            },
+            chatCustomizer: { ...this.config.chatCustomizer, ...(parsed.chatCustomizer || {}) },
+            chatOverlayCustom: {
+              ...this.config.chatOverlayCustom,
+              ...(parsed.chatOverlayCustom || {}),
+              platforms: { ...this.config.chatOverlayCustom.platforms, ...(parsed.chatOverlayCustom?.platforms || {}) }
+            },
+            widgetConfigs: Object.keys(this.config.widgetConfigs).reduce((acc, wK) => {
+              acc[wK] = {
+                ...this.config.widgetConfigs[wK],
+                ...(parsed.widgetConfigs?.[wK] || {}),
                 platforms: {
-                  ...this.config.soundNotifications.events[evK].platforms,
-                  ...(parsed.soundNotifications?.events?.[evK]?.platforms || {})
+                  ...this.config.widgetConfigs[wK].platforms,
+                  ...(parsed.widgetConfigs?.[wK]?.platforms || {})
                 }
               };
               return acc;
             }, {})
-          },
-          followSubSources: {
-            ...this.config.followSubSources,
-            ...(parsed.followSubSources || {})
-          },
-          alertMedia: {
-            follow: {
-              ...this.config.alertMedia.follow,
-              ...(parsed.alertMedia?.follow || {}),
-              platforms: { ...this.config.alertMedia.follow.platforms, ...(parsed.alertMedia?.follow?.platforms || {}) }
-            },
-            subscribe: {
-              ...this.config.alertMedia.subscribe,
-              ...(parsed.alertMedia?.subscribe || {}),
-              platforms: { ...this.config.alertMedia.subscribe.platforms, ...(parsed.alertMedia?.subscribe?.platforms || {}) }
-            },
-            defaultGift: {
-              ...this.config.alertMedia.defaultGift,
-              ...(parsed.alertMedia?.defaultGift || {}),
-              platforms: { ...this.config.alertMedia.defaultGift.platforms, ...(parsed.alertMedia?.defaultGift?.platforms || {}) }
-            }
-          },
-          widgetConfigs: Object.keys(this.config.widgetConfigs).reduce((acc, wK) => {
-            acc[wK] = {
-              ...this.config.widgetConfigs[wK],
-              ...(parsed.widgetConfigs?.[wK] || {}),
-              platforms: {
-                ...this.config.widgetConfigs[wK].platforms,
-                ...(parsed.widgetConfigs?.[wK]?.platforms || {})
-              }
-            };
-            return acc;
-          }, {}),
-          customUploads: {
-            sounds: Array.isArray(parsed.customUploads?.sounds) ? parsed.customUploads.sounds : [],
-            media: Array.isArray(parsed.customUploads?.media) ? parsed.customUploads.media : []
-          },
-          donationsConfig: {
-            ...this.config.donationsConfig,
-            ...(parsed.donationsConfig || {})
-          }
-        };
+          };
       }
     } catch (err) {
       console.warn('Gagal memuat config dari disk, memakai default:', err.message);
@@ -464,95 +401,64 @@ class RulesManager {
 
     try {
       if (fs.existsSync(LEADERBOARD_PATH)) {
-        const rawLb = fs.readFileSync(LEADERBOARD_PATH, 'utf8');
-        const parsedLb = JSON.parse(rawLb);
-        if (parsedLb && typeof parsedLb === 'object') {
+        const lbRaw = fs.readFileSync(LEADERBOARD_PATH, 'utf8');
+        const lbParsed = JSON.parse(lbRaw);
+        if (lbParsed && typeof lbParsed === 'object') {
           this.leaderboard = {
-            topGifters: parsedLb.topGifters || {},
-            topDonors: parsedLb.topDonors || {},
-            topLikers: parsedLb.topLikers || {}
+            topGifters: lbParsed.topGifters || {},
+            topDonors: lbParsed.topDonors || {},
+            topLikers: lbParsed.topLikers || {}
           };
-          this.leaderboardCacheDirty = true;
         }
       }
     } catch (err) {
-      console.warn('Gagal memuat leaderboard dari disk:', err.message);
+      console.warn('Gagal memuat sessionLeaderboard dari disk:', err.message);
     }
   }
 
-  // Non-blocking debounced write ke disk agar event loop tidak tertahan saat live ramai
-  saveToDisk(immediate = false) {
-    this._configDirty = true;
-    if (immediate) {
-      if (this._configSaveTimer) {
-        clearTimeout(this._configSaveTimer);
-        this._configSaveTimer = null;
+  saveToDisk() {
+    if (CONFIG_PATH.includes('app.asar')) return;
+    this.configDirty = true;
+    if (this.configWriteTimer) clearTimeout(this.configWriteTimer);
+    this.configWriteTimer = setTimeout(async () => {
+      this.configWriteTimer = null;
+      if (!this.configDirty) return;
+      this.configDirty = false;
+      try {
+        await fs.promises.writeFile(CONFIG_PATH, JSON.stringify(this.config, null, 2), 'utf8');
+      } catch (err) {
+        console.error('Gagal menyimpan config ke disk:', err.message);
       }
-      this._writeConfigAsync();
-      return;
-    }
-
-    if (this._configSaveTimer) return;
-    this._configSaveTimer = setTimeout(() => {
-      this._configSaveTimer = null;
-      this._writeConfigAsync();
-    }, 1500);
+    }, 350);
   }
 
-  async _writeConfigAsync() {
-    if (!this._configDirty || dataDir.includes('app.asar')) return;
-    this._configDirty = false;
+  saveLeaderboardToDisk() {
+    if (LEADERBOARD_PATH.includes('app.asar')) return;
+    this.leaderboardDirty = true;
+    if (this.lbWriteTimer) clearTimeout(this.lbWriteTimer);
+    this.lbWriteTimer = setTimeout(async () => {
+      this.lbWriteTimer = null;
+      if (!this.leaderboardDirty) return;
+      this.leaderboardDirty = false;
+      try {
+        await fs.promises.writeFile(LEADERBOARD_PATH, JSON.stringify(this.leaderboard, null, 2), 'utf8');
+      } catch (err) {
+        console.error('Gagal menyimpan sessionLeaderboard ke disk:', err.message);
+      }
+    }, 600);
+  }
+
+  flushSync() {
     try {
-      await fs.promises.writeFile(CONFIG_PATH, JSON.stringify(this.config, null, 2), 'utf8');
-    } catch (err) {
-      console.error('Gagal menyimpan config ke disk:', err.message);
-    }
-  }
-
-  scheduleSaveLeaderboard() {
-    this._leaderboardDirty = true;
-    if (this._leaderboardSaveTimer) return;
-    this._leaderboardSaveTimer = setTimeout(() => {
-      this._leaderboardSaveTimer = null;
-      this._writeLeaderboardAsync();
-    }, 2500);
-  }
-
-  async _writeLeaderboardAsync() {
-    if (!this._leaderboardDirty || dataDir.includes('app.asar')) return;
-    this._leaderboardDirty = false;
-    try {
-      await fs.promises.writeFile(LEADERBOARD_PATH, JSON.stringify(this.leaderboard), 'utf8');
-    } catch (err) {
-      console.error('Gagal menyimpan leaderboard ke disk:', err.message);
-    }
-  }
-
-  flushSyncToDisk() {
-    if (dataDir.includes('app.asar')) return;
-    try {
-      if (this._configDirty) {
+      if (this.configDirty && !CONFIG_PATH.includes('app.asar')) {
         fs.writeFileSync(CONFIG_PATH, JSON.stringify(this.config, null, 2), 'utf8');
-        this._configDirty = false;
+        this.configDirty = false;
       }
-      if (this._leaderboardDirty) {
-        fs.writeFileSync(LEADERBOARD_PATH, JSON.stringify(this.leaderboard), 'utf8');
-        this._leaderboardDirty = false;
+      if (this.leaderboardDirty && !LEADERBOARD_PATH.includes('app.asar')) {
+        fs.writeFileSync(LEADERBOARD_PATH, JSON.stringify(this.leaderboard, null, 2), 'utf8');
+        this.leaderboardDirty = false;
       }
     } catch (_) {}
-  }
-
-  setupExitFlush() {
-    const flush = () => this.flushSyncToDisk();
-    process.once('exit', flush);
-    process.once('SIGINT', () => {
-      flush();
-      process.exit(0);
-    });
-    process.once('SIGTERM', () => {
-      flush();
-      process.exit(0);
-    });
   }
 
   getConfig() {
@@ -565,7 +471,6 @@ class RulesManager {
     if (['saweria', 'sociabuzz', 'trakteer', 'bagibagi', 'tako', 'karyakarsa', 'donation'].includes(p)) {
       return 'donation';
     }
-    if (['tiktok', 'youtube', 'twitch'].includes(p)) return p;
     return p;
   }
 
@@ -582,135 +487,89 @@ class RulesManager {
   }
 
   updateConfig(newConfig) {
-    const mergedActivePlatforms = newConfig.activePlatforms
-      ? { ...this.config.activePlatforms, ...newConfig.activePlatforms }
-      : this.config.activePlatforms;
-
-    const mergedOverlayTheme = newConfig.overlayTheme
-      ? { ...this.config.overlayTheme, ...newConfig.overlayTheme }
-      : this.config.overlayTheme;
-
-    const mergedChatOverlayCustom = newConfig.chatOverlayCustom
-      ? {
-          ...this.config.chatOverlayCustom,
-          ...newConfig.chatOverlayCustom,
-          platforms: {
-            ...this.config.chatOverlayCustom?.platforms,
-            ...(newConfig.chatOverlayCustom.platforms || {})
-          }
+    const merged = { ...this.config, ...newConfig };
+    if (newConfig.activePlatforms) {
+      merged.activePlatforms = { ...this.config.activePlatforms, ...newConfig.activePlatforms };
+    }
+    if (newConfig.followSubSources) {
+      merged.followSubSources = { ...this.config.followSubSources, ...newConfig.followSubSources };
+    }
+    if (newConfig.donations) merged.donations = { ...this.config.donations, ...newConfig.donations };
+    if (newConfig.ttsSettings) {
+      merged.ttsSettings = {
+        ...this.config.ttsSettings,
+        ...newConfig.ttsSettings,
+        platforms: { ...this.config.ttsSettings?.platforms, ...(newConfig.ttsSettings.platforms || {}) }
+      };
+    }
+    if (newConfig.alertMedia) {
+      merged.alertMedia = {
+        follow: {
+          ...this.config.alertMedia.follow,
+          ...(newConfig.alertMedia.follow || {}),
+          platforms: { ...this.config.alertMedia.follow.platforms, ...(newConfig.alertMedia.follow?.platforms || {}) }
+        },
+        subscribe: {
+          ...this.config.alertMedia.subscribe,
+          ...(newConfig.alertMedia.subscribe || {}),
+          platforms: { ...this.config.alertMedia.subscribe.platforms, ...(newConfig.alertMedia.subscribe?.platforms || {}) }
+        },
+        defaultGift: {
+          ...this.config.alertMedia.defaultGift,
+          ...(newConfig.alertMedia.defaultGift || {}),
+          platforms: { ...this.config.alertMedia.defaultGift.platforms, ...(newConfig.alertMedia.defaultGift?.platforms || {}) }
         }
-      : this.config.chatOverlayCustom;
-
-    const mergedTtsSettings = newConfig.ttsSettings
-      ? {
-          ...this.config.ttsSettings,
-          ...newConfig.ttsSettings,
-          platforms: {
-            ...this.config.ttsSettings?.platforms,
-            ...(newConfig.ttsSettings.platforms || {})
-          }
-        }
-      : this.config.ttsSettings;
-
-    const mergedSoundNotifications = newConfig.soundNotifications
-      ? {
-          ...this.config.soundNotifications,
-          ...newConfig.soundNotifications,
-          events: Object.keys(this.config.soundNotifications.events).reduce((acc, evK) => {
-            acc[evK] = {
-              ...this.config.soundNotifications.events[evK],
-              ...(newConfig.soundNotifications.events?.[evK] || {}),
-              platforms: {
-                ...this.config.soundNotifications.events[evK]?.platforms,
-                ...(newConfig.soundNotifications.events?.[evK]?.platforms || {})
-              }
-            };
-            return acc;
-          }, {})
-        }
-      : this.config.soundNotifications;
-
-    const mergedFollowSubSources = newConfig.followSubSources
-      ? { ...this.config.followSubSources, ...newConfig.followSubSources }
-      : this.config.followSubSources;
-
-    const mergedAlertMedia = newConfig.alertMedia
-      ? {
-          follow: {
-            ...this.config.alertMedia.follow,
-            ...(newConfig.alertMedia.follow || {}),
-            platforms: { ...this.config.alertMedia.follow.platforms, ...(newConfig.alertMedia.follow?.platforms || {}) }
-          },
-          subscribe: {
-            ...this.config.alertMedia.subscribe,
-            ...(newConfig.alertMedia.subscribe || {}),
-            platforms: { ...this.config.alertMedia.subscribe.platforms, ...(newConfig.alertMedia.subscribe?.platforms || {}) }
-          },
-          defaultGift: {
-            ...this.config.alertMedia.defaultGift,
-            ...(newConfig.alertMedia.defaultGift || {}),
-            platforms: { ...this.config.alertMedia.defaultGift.platforms, ...(newConfig.alertMedia.defaultGift?.platforms || {}) }
-          }
-        }
-      : this.config.alertMedia;
-
-    const mergedWidgetConfigs = newConfig.widgetConfigs
-      ? Object.keys({ ...this.config.widgetConfigs, ...newConfig.widgetConfigs }).reduce((acc, wK) => {
-          acc[wK] = {
-            ...(this.config.widgetConfigs[wK] || {}),
-            ...(newConfig.widgetConfigs[wK] || {}),
+      };
+    }
+    if (newConfig.soundAlerts) {
+      merged.soundAlerts = {
+        ...this.config.soundAlerts,
+        ...newConfig.soundAlerts,
+        events: Object.keys({ ...this.config.soundAlerts.events, ...(newConfig.soundAlerts.events || {}) }).reduce((acc, evK) => {
+          acc[evK] = {
+            ...(this.config.soundAlerts.events[evK] || {}),
+            ...(newConfig.soundAlerts.events?.[evK] || {}),
             platforms: {
-              ...(this.config.widgetConfigs[wK]?.platforms || { tiktok: true, youtube: true, twitch: true }),
-              ...(newConfig.widgetConfigs[wK]?.platforms || {})
+              ...(this.config.soundAlerts.events[evK]?.platforms || { tiktok: true, youtube: true, twitch: true }),
+              ...(newConfig.soundAlerts.events?.[evK]?.platforms || {})
             }
           };
           return acc;
         }, {})
-      : this.config.widgetConfigs;
-
-    const mergedDonationsConfig = newConfig.donationsConfig
-      ? { ...this.config.donationsConfig, ...newConfig.donationsConfig }
-      : this.config.donationsConfig;
-
-    this.config = {
-      ...this.config,
-      ...newConfig,
-      activePlatforms: mergedActivePlatforms,
-      overlayTheme: mergedOverlayTheme,
-      chatOverlayCustom: mergedChatOverlayCustom,
-      ttsSettings: mergedTtsSettings,
-      soundNotifications: mergedSoundNotifications,
-      followSubSources: mergedFollowSubSources,
-      alertMedia: mergedAlertMedia,
-      widgetConfigs: mergedWidgetConfigs,
-      donationsConfig: mergedDonationsConfig
-    };
-
+      };
+    }
+    if (newConfig.chatCustomizer) {
+      merged.chatCustomizer = { ...this.config.chatCustomizer, ...newConfig.chatCustomizer };
+    }
+    if (newConfig.chatOverlayCustom) {
+      merged.chatOverlayCustom = {
+        ...this.config.chatOverlayCustom,
+        ...newConfig.chatOverlayCustom,
+        platforms: {
+          ...this.config.chatOverlayCustom?.platforms,
+          ...(newConfig.chatOverlayCustom.platforms || {})
+        }
+      };
+    }
+    if (newConfig.widgetConfigs) {
+      merged.widgetConfigs = Object.keys({ ...this.config.widgetConfigs, ...newConfig.widgetConfigs }).reduce((acc, wK) => {
+        acc[wK] = {
+          ...(this.config.widgetConfigs[wK] || {}),
+          ...(newConfig.widgetConfigs[wK] || {}),
+          platforms: {
+            ...(this.config.widgetConfigs[wK]?.platforms || { tiktok: true, youtube: true, twitch: true }),
+            ...(newConfig.widgetConfigs[wK]?.platforms || {})
+          }
+        };
+        return acc;
+      }, {});
+    }
+    this.config = merged;
     if (newConfig.moderation) {
-      this.rebuildProfanityRegex();
+      this.compileProfanityRegex();
     }
-
-    this.saveToDisk(true);
+    this.saveToDisk();
     return this.config;
-  }
-
-  addCustomUpload(kind, item) {
-    const listKey = kind === 'sound' ? 'sounds' : 'media';
-    if (!this.config.customUploads) {
-      this.config.customUploads = { sounds: [], media: [] };
-    }
-    this.config.customUploads[listKey].unshift(item);
-    this.saveToDisk(true);
-    return item;
-  }
-
-  removeCustomUpload(kind, id) {
-    const listKey = kind === 'sound' ? 'sounds' : 'media';
-    if (!this.config.customUploads?.[listKey]) return null;
-    const found = this.config.customUploads[listKey].find((x) => x.id === id);
-    this.config.customUploads[listKey] = this.config.customUploads[listKey].filter((x) => x.id !== id);
-    this.saveToDisk(true);
-    return found || null;
   }
 
   // --- Multi Gift Rules ---
@@ -725,13 +584,13 @@ class RulesManager {
       ...(rule.platforms || {})
     };
     this.config.giftRules.push(rule);
-    this.saveToDisk(true);
+    this.saveToDisk();
     return rule;
   }
 
   deleteRule(id) {
     this.config.giftRules = this.config.giftRules.filter((r) => r.id !== id);
-    this.saveToDisk(true);
+    this.saveToDisk();
     return true;
   }
 
@@ -747,48 +606,36 @@ class RulesManager {
           twitch: true,
           donation: true,
           ...(this.config.giftRules[idx].platforms || {}),
-          ...(updatedRule.platforms || {})
+          ...(updatedRule?.platforms || {})
         }
       };
-      this.saveToDisk(true);
+      this.saveToDisk();
       return this.config.giftRules[idx];
     }
     return null;
   }
 
   matchGiftRule(event) {
-    if (event.type !== 'gift' && event.type !== 'superchat') return null;
+    if (event.type !== 'gift' && event.type !== 'superchat' && event.type !== 'donation') return null;
 
     for (const rule of this.config.giftRules) {
       if (!rule.enabled) continue;
       if (!this.isPlatformEnabledForSetting(event.platform, rule.platforms)) continue;
+      const trig = String(rule.giftTrigger || '').toLowerCase();
 
       if (event.type === 'gift') {
         const giftName = event.content?.gift?.name || '';
         const diamonds = event.content?.gift?.diamonds || 0;
-
-        const matchName = rule.giftTrigger === '*' ||
-          giftName.toLowerCase().includes(rule.giftTrigger.toLowerCase()) ||
-          rule.giftTrigger.toLowerCase() === 'gift';
-
+        const matchName =
+          trig === '*' || giftName.toLowerCase().includes(trig) || trig === 'gift';
         const matchCoins = diamonds >= (rule.minCoins || 0);
-
-        if (matchName && matchCoins) {
-          return rule;
-        }
-      } else if (event.type === 'superchat') {
-        const trig = String(rule.giftTrigger || '').toLowerCase();
-        const provider = String(event.content?.superchat?.provider || event.platform || '').toLowerCase();
-        const coins = Number(event.content?.gift?.diamonds) || 1;
-        const matchCoins = coins >= (rule.minCoins || 0);
-        const matchProvider =
-          trig === 'superchat' ||
-          trig === 'donasi' ||
-          trig === 'donation' ||
-          trig === '*' ||
-          (provider && trig.includes(provider));
-
-        if (matchProvider && matchCoins) {
+        if (matchName && matchCoins) return rule;
+      } else if (event.type === 'superchat' || event.type === 'donation') {
+        const coins = event.content?.gift?.diamonds || 100;
+        if (
+          (trig === 'superchat' || trig === 'donation' || trig === 'donasi' || trig === '*' || trig === event.platform) &&
+          coins >= (rule.minCoins || 0)
+        ) {
           return rule;
         }
       }
@@ -809,7 +656,7 @@ class RulesManager {
       ...(cmd.platforms || {})
     };
     this.config.commands.push(cmd);
-    this.saveToDisk(true);
+    this.saveToDisk();
     return cmd;
   }
 
@@ -824,10 +671,10 @@ class RulesManager {
           youtube: true,
           twitch: true,
           ...(this.config.commands[idx].platforms || {}),
-          ...(updatedCmd.platforms || {})
+          ...(updatedCmd?.platforms || {})
         }
       };
-      this.saveToDisk(true);
+      this.saveToDisk();
       return this.config.commands[idx];
     }
     return null;
@@ -835,7 +682,7 @@ class RulesManager {
 
   deleteCommand(id) {
     this.config.commands = this.config.commands.filter((c) => c.id !== id);
-    this.saveToDisk(true);
+    this.saveToDisk();
     return true;
   }
 
@@ -864,134 +711,141 @@ class RulesManager {
     return null;
   }
 
-  // --- Moderasi Kata Kasar (Menggunakan 1 Precompiled Regex yang Sangat Cepat) ---
+  // --- Precompiled Profanity Filter ---
   filterProfanity(text) {
     if (!this.config.moderation.autoFilterProfanity || !this.profanityRegex) return text;
     return String(text || '').replace(this.profanityRegex, '***');
   }
 
-  // --- Goals Update (Dipisahkan murni: Gift = Koin, Donasi/SuperChat = Rupiah, Like = Likes) ---
-  trackEventForGoals(event) {
-    if (event.type === 'gift') {
-      const coins = Number(event.content?.gift?.diamonds) || 0;
-      if (coins > 0) {
-        this.config.goals.giftGoal.current += coins;
-        this.saveToDisk(false);
-        return true;
+  // --- Custom Uploads Library (Sounds & Media) ---
+  addCustomUpload(kind, item) {
+    const bucket = kind === 'sound' ? 'sounds' : 'media';
+    if (!this.config.customUploads) this.config.customUploads = { sounds: [], media: [] };
+    if (!Array.isArray(this.config.customUploads[bucket])) this.config.customUploads[bucket] = [];
+    this.config.customUploads[bucket].push(item);
+    this.saveToDisk();
+    return item;
+  }
+
+  deleteCustomUpload(kind, id) {
+    const bucket = kind === 'sound' ? 'sounds' : 'media';
+    const list = this.config.customUploads?.[bucket] || [];
+    const found = list.find((x) => x.id === id);
+    if (found) {
+      this.config.customUploads[bucket] = list.filter((x) => x.id !== id);
+      if (found.filename) {
+        const fileOnDisk = path.join(UPLOADS_DIR, found.filename);
+        try {
+          if (fs.existsSync(fileOnDisk)) fs.unlinkSync(fileOnDisk);
+        } catch (_) {}
       }
-    } else if (event.type === 'superchat') {
-      const rawIdr =
-        Number(event.content?.superchat?.rawAmount) ||
-        Number(String(event.content?.superchat?.amount || '').replace(/[^\d]/g, '')) ||
-        10000;
-      if (!this.config.goals.donationGoal) {
-        this.config.goals.donationGoal = {
-          enabled: true,
-          title: 'Target Donasi Saweran',
-          current: 0,
-          target: 500000,
-          unit: 'IDR'
-        };
-      }
-      this.config.goals.donationGoal.current += rawIdr;
-      this.saveToDisk(false);
-      return true;
-    } else if (event.type === 'like') {
-      const likes = Number(event.content?.likeCount) || 1;
-      this.config.goals.likeGoal.current += likes;
-      this.saveToDisk(false);
-      return true;
-    } else if (event.type === 'follow') {
-      this.config.goals.followerGoal.current += 1;
-      this.saveToDisk(false);
+      this.saveToDisk();
       return true;
     }
     return false;
   }
 
-  updateGoal(type, target, current) {
+  // --- Goals Update (Dipisahkan murni: Gift Koin, Donasi Saweran Rp, & Tap-Tap Likes) ---
+  trackEventForGoals(event) {
+    let changed = false;
+    if (event.type === 'gift') {
+      const g = event.content?.gift || {};
+      const coins = Math.max(1, (Number(g.diamonds) || 1) * (Number(g.count) || 1));
+      this.config.goals.giftGoal.current += coins;
+      changed = true;
+    } else if (event.type === 'donation' || event.type === 'superchat') {
+      const rawIdr =
+        Number(event.content?.superchat?.rawIdr) ||
+        Number(event.content?.donation?.amount) ||
+        Number(String(event.content?.superchat?.amount || '').replace(/[^0-9]/g, '')) ||
+        50000;
+      if (!this.config.goals.donationGoal) {
+        this.config.goals.donationGoal = { enabled: true, title: 'Target Donasi Saweran', current: 0, target: 500000, unit: 'IDR' };
+      }
+      this.config.goals.donationGoal.current += rawIdr;
+      changed = true;
+    } else if (event.type === 'like') {
+      const likes = event.content?.likeCount || 1;
+      this.config.goals.likeGoal.current += likes;
+      changed = true;
+    } else if (event.type === 'follow' || event.type === 'subscribe' || event.type === 'membership') {
+      this.config.goals.followerGoal.current += 1;
+      changed = true;
+    }
+    if (changed) this.saveToDisk();
+    return changed;
+  }
+
+  updateGoal(type, target, current, reset) {
     if (!this.config.goals[type] && type === 'donationGoal') {
-      this.config.goals.donationGoal = {
-        enabled: true,
-        title: 'Target Donasi Saweran',
-        current: 0,
-        target: 500000,
-        unit: 'IDR'
-      };
+      this.config.goals.donationGoal = { enabled: true, title: 'Target Donasi Saweran', current: 0, target: 500000, unit: 'IDR' };
     }
     if (this.config.goals[type]) {
       if (target !== undefined) this.config.goals[type].target = Number(target);
-      if (current !== undefined) this.config.goals[type].current = Number(current);
-      this.saveToDisk(true);
+      if (reset === true) this.config.goals[type].current = 0;
+      else if (current !== undefined) this.config.goals[type].current = Number(current);
+      this.saveToDisk();
       return this.config.goals[type];
     }
     return null;
   }
 
-  // --- 3 Leaderboard Mandiri (Top 10 Gift Koin, Top 10 Donatur Saweran Rp, Top 10 Likes) ---
+  // --- Persistent 3-Leaderboard Tracking (Gift Coins, Donasi Rp, & Tap-Tap Likes) ---
   trackLeaderboard(event) {
-    const userId = event.user?.username || event.user?.id || event.user?.nickname;
+    const userId = event.user?.username || event.user?.id;
     if (!userId) return false;
 
     if (event.type === 'gift') {
-      const coins = Math.max(1, Number(event.content?.gift?.diamonds) || 1);
+      const g = event.content?.gift || {};
+      const coins = Math.max(1, (Number(g.diamonds) || 1) * (Number(g.count) || 1));
       if (!this.leaderboard.topGifters[userId]) {
-        const keys = Object.keys(this.leaderboard.topGifters);
-        if (keys.length >= 1000) delete this.leaderboard.topGifters[keys[0]];
         this.leaderboard.topGifters[userId] = {
           username: userId,
           nickname: event.user?.nickname || userId,
           avatar: event.user?.avatar || '',
-          platform: event.platform || 'tiktok',
+          platform: event.platform,
           diamonds: 0
         };
       }
       this.leaderboard.topGifters[userId].diamonds += coins;
-      this.leaderboardCacheDirty = true;
-      this.scheduleSaveLeaderboard();
+      this.saveLeaderboardToDisk();
       return true;
     }
 
-    if (event.type === 'superchat') {
-      const amountIdr =
-        Number(event.content?.superchat?.rawAmount) ||
-        Number(String(event.content?.superchat?.amount || '').replace(/[^\d]/g, '')) ||
-        10000;
+    if (event.type === 'donation' || event.type === 'superchat') {
+      const rawIdr =
+        Number(event.content?.superchat?.rawIdr) ||
+        Number(event.content?.donation?.amount) ||
+        Number(String(event.content?.superchat?.amount || '').replace(/[^0-9]/g, '')) ||
+        50000;
       if (!this.leaderboard.topDonors) this.leaderboard.topDonors = {};
       if (!this.leaderboard.topDonors[userId]) {
-        const keys = Object.keys(this.leaderboard.topDonors);
-        if (keys.length >= 1000) delete this.leaderboard.topDonors[keys[0]];
         this.leaderboard.topDonors[userId] = {
           username: userId,
           nickname: event.user?.nickname || userId,
           avatar: event.user?.avatar || '',
-          platform: event.platform || 'saweria',
+          platform: event.platform,
           amountIdr: 0
         };
       }
-      this.leaderboard.topDonors[userId].amountIdr += amountIdr;
-      this.leaderboard.topDonors[userId].platform = event.platform || this.leaderboard.topDonors[userId].platform;
-      this.leaderboardCacheDirty = true;
-      this.scheduleSaveLeaderboard();
+      this.leaderboard.topDonors[userId].amountIdr += rawIdr;
+      this.saveLeaderboardToDisk();
       return true;
     }
 
     if (event.type === 'like') {
-      const likes = Number(event.content?.likeCount) || 1;
+      const likes = event.content?.likeCount || 1;
       if (!this.leaderboard.topLikers[userId]) {
-        const keys = Object.keys(this.leaderboard.topLikers);
-        if (keys.length >= 1000) delete this.leaderboard.topLikers[keys[0]];
         this.leaderboard.topLikers[userId] = {
           username: userId,
           nickname: event.user?.nickname || userId,
           avatar: event.user?.avatar || '',
-          platform: event.platform || 'tiktok',
+          platform: event.platform,
           likes: 0
         };
       }
       this.leaderboard.topLikers[userId].likes += likes;
-      this.leaderboardCacheDirty = true;
-      this.scheduleSaveLeaderboard();
+      this.saveLeaderboardToDisk();
       return true;
     }
 
@@ -999,6 +853,7 @@ class RulesManager {
   }
 
   resetLeaderboard(category = 'all') {
+    if (!this.leaderboard.topDonors) this.leaderboard.topDonors = {};
     if (category === 'gifts') {
       this.leaderboard.topGifters = {};
     } else if (category === 'donations') {
@@ -1006,19 +861,17 @@ class RulesManager {
     } else if (category === 'likes') {
       this.leaderboard.topLikers = {};
     } else {
-      this.leaderboard = { topGifters: {}, topDonors: {}, topLikers: {} };
+      this.leaderboard = {
+        topGifters: {},
+        topDonors: {},
+        topLikers: {}
+      };
     }
-    this.leaderboardCacheDirty = true;
-    this._leaderboardDirty = true;
-    this._writeLeaderboardAsync();
+    this.saveLeaderboardToDisk();
     return this.getLeaderboard();
   }
 
   getLeaderboard() {
-    if (!this.leaderboardCacheDirty) {
-      return this.cachedLeaderboardResult;
-    }
-
     const topGiftersArray = Object.values(this.leaderboard.topGifters || {})
       .sort((a, b) => b.diamonds - a.diamonds)
       .slice(0, 10);
@@ -1031,13 +884,11 @@ class RulesManager {
       .sort((a, b) => b.likes - a.likes)
       .slice(0, 10);
 
-    this.cachedLeaderboardResult = {
+    return {
       topGifters: topGiftersArray,
       topDonors: topDonorsArray,
       topLikers: topLikersArray
     };
-    this.leaderboardCacheDirty = false;
-    return this.cachedLeaderboardResult;
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Vexora Stream",
-  "version": "1.1.0",
+  "version": "1.1.4",
   "identifier": "com.vexorastudios.vexorastream",
   "build": {
     "frontendDist": "../client",
@@ -13,8 +13,8 @@
     "windows": [
       {
         "label": "main",
-        "title": "Vexora Stream — Unified Live Suite (TikTok + YouTube + Twitch)",
-        "width": 1320,
+        "title": "Vexora Stream v1.1.4 — Unified Live & Donation Suite",
+        "width": 1340,
         "height": 860,
         "minWidth": 960,
         "minHeight": 650,
@@ -28,7 +28,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "resources": {
+      "runtime": "runtime"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

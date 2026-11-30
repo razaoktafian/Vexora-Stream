@@ -18,7 +18,7 @@ class QueueManager {
       tiktokUsername: '',
       youtubeTarget: '',
       twitchChannel: '',
-      saweriaStreamKey: '',
+      donationProvider: '',
       tiktokViewers: 0,
       tiktokTotalVisits: 0,
       youtubeViewers: 0,
@@ -26,7 +26,6 @@ class QueueManager {
       totalLikes: 0,
       totalGifts: 0,
       totalDonationsIdr: 0,
-      totalShares: 0,
       totalChats: 0,
       startedAt: Date.now()
     };
@@ -37,26 +36,24 @@ class QueueManager {
   addEvent(event) {
     if (!event || !event.id) return;
 
-    // Jangan masukkan spam tap-like ke riwayat feed agar histori chat penting tidak tergeser & hemat RAM
-    if (event.type !== 'like') {
-      this.eventHistory.push(event);
-      if (this.eventHistory.length > this.historyLimit) {
-        this.eventHistory.shift();
-      }
+    // Tambahkan ke riwayat
+    this.eventHistory.push(event);
+    if (this.eventHistory.length > this.historyLimit) {
+      this.eventHistory.shift();
     }
 
-    // Update metrik 100% akurat
+    // Update metrik
     if (event.type === 'chat') {
       this.stats.totalChats += 1;
-    } else if (event.type === 'gift' || event.type === 'superchat') {
+    } else if (event.type === 'gift' || event.type === 'superchat' || event.type === 'donation') {
       this.stats.totalGifts += 1;
-      if (event.content?.superchat?.rawAmount) {
-        this.stats.totalDonationsIdr += (Number(event.content.superchat.rawAmount) || 0);
+      const rawIdr = Number(event.content?.superchat?.rawIdr || event.content?.donation?.amount || 0);
+      if (rawIdr > 0) {
+        this.stats.totalDonationsIdr += rawIdr;
+        this.notifySubscribers('stats', this.getStats());
       }
-    } else if (event.type === 'share') {
-      this.stats.totalShares = (this.stats.totalShares || 0) + 1;
     } else if (event.type === 'like') {
-      this.stats.totalLikes += (Number(event.content?.likeCount) || 1);
+      this.stats.totalLikes += (event.content?.likeCount || 1);
     } else if (event.type === 'member' && event.platform === 'tiktok') {
       this.stats.tiktokTotalVisits += 1;
       this.notifySubscribers('stats', this.getStats());
@@ -92,11 +89,9 @@ class QueueManager {
     this.notifySubscribers('stats', this.getStats());
   }
 
-  setDonationStatus(connected, streamKey = '') {
-    this.stats.saweriaConnected = Boolean(connected);
-    if (streamKey) {
-      this.stats.saweriaStreamKey = `${streamKey.slice(0, 4)}...${streamKey.slice(-4)}`;
-    }
+  setDonationStatus(connected, provider = '') {
+    this.stats.saweriaConnected = connected;
+    this.stats.donationProvider = connected ? provider : '';
     this.notifySubscribers('stats', this.getStats());
   }
 

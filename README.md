@@ -55,12 +55,11 @@ npm start
 
 ---
 
-## 📦 Cara Build Installer Windows (`.exe`)
+## 📦 Cara Build Installer Mandiri Native Rust (`.exe`)
 
-Membangun installer mandiri (`Vexora-Stream-Setup-1.1.0.exe` di folder `release/`) yang bisa diinstal oleh siapa saja tanpa perlu Node.js, serta mendukung *auto-upgrade* langsung di atas instalasi versi sebelumnya:
+Membangun installer mandiri **100% Native Rust (Tauri v2)** (`Vexora-Stream-Setup-1.1.4.exe` di folder `release/`) yang bisa diinstal oleh siapa saja tanpa perlu Node.js di PC tujuan, berjalan di `localhost:3333` masing-masing PC, serta dilengkapi *Native Rust System Tray Mode*:
 
 ```bash
-npm run build:ui
 npm run dist:installer
 ```
 

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Montserrat:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@700&family=Press+Start+2P&display=swap');
 
 :root {
   --overlay-bg: rgba(10, 12, 18, 0.85);
@@ -16,8 +16,7 @@
   box-sizing: border-box;
 }
 
-html,
-body {
+html, body {
   background: transparent !important;
   color: #ffffff;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -195,13 +194,10 @@ body {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
   display: none;
 }
-
 .video-reaction-box.active {
   display: block;
 }
-
-.video-reaction-box img,
-.video-reaction-box video {
+.video-reaction-box img, .video-reaction-box video {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -259,43 +255,19 @@ body {
   position: relative;
   animation: cyber-glitch 2s infinite alternate;
 }
-
 .alert-card.gift-cyber .alert-icon-wrap {
   background: rgba(0, 242, 254, 0.15);
   box-shadow: 0 0 20px rgba(0, 242, 254, 0.4);
 }
-
-.alert-card.gift-cyber h4 {
-  color: var(--tiktok-cyan);
-}
-
-.alert-card.gift-cyber .alert-amount {
-  color: #a5f3fc;
-}
+.alert-card.gift-cyber h4 { color: var(--tiktok-cyan); }
+.alert-card.gift-cyber .alert-amount { color: #a5f3fc; }
 
 @keyframes cyber-glitch {
-  0% {
-    transform: skew(0deg);
-    box-shadow: 0 0 30px rgba(0, 242, 254, 0.4);
-  }
-
-  92% {
-    transform: skew(0deg);
-  }
-
-  94% {
-    transform: skew(-2deg);
-    box-shadow: -4px 0 35px rgba(254, 44, 85, 0.6);
-  }
-
-  96% {
-    transform: skew(2deg);
-  }
-
-  100% {
-    transform: skew(0deg);
-    box-shadow: 0 0 40px rgba(0, 242, 254, 0.6);
-  }
+  0% { transform: skew(0deg); box-shadow: 0 0 30px rgba(0, 242, 254, 0.4); }
+  92% { transform: skew(0deg); }
+  94% { transform: skew(-2deg); box-shadow: -4px 0 35px rgba(254, 44, 85, 0.6); }
+  96% { transform: skew(2deg); }
+  100% { transform: skew(0deg); box-shadow: 0 0 40px rgba(0, 242, 254, 0.6); }
 }
 
 /* --- GIFT STYLE 2: ROYAL GOLDEN CONFETTI --- */
@@ -305,36 +277,17 @@ body {
   box-shadow: 0 0 50px rgba(255, 215, 0, 0.55), inset 0 0 25px rgba(255, 215, 0, 0.25);
   animation: gold-shimmer 2.5s infinite;
 }
-
 .alert-card.gift-golden .alert-icon-wrap {
   background: linear-gradient(135deg, #f59e0b, #d97706);
   box-shadow: 0 0 25px rgba(245, 158, 11, 0.6);
 }
-
-.alert-card.gift-golden h4 {
-  color: #fde047;
-  text-shadow: 0 0 10px rgba(253, 224, 71, 0.5);
-}
-
-.alert-card.gift-golden .alert-amount {
-  color: #fef08a;
-}
+.alert-card.gift-golden h4 { color: #fde047; text-shadow: 0 0 10px rgba(253, 224, 71, 0.5); }
+.alert-card.gift-golden .alert-amount { color: #fef08a; }
 
 @keyframes gold-shimmer {
-  0% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-
-  50% {
-    transform: scale(1.03);
-    filter: brightness(1.2);
-  }
-
-  100% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
+  0% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.03); filter: brightness(1.2); }
+  100% { transform: scale(1); filter: brightness(1); }
 }
 
 /* --- GIFT STYLE 3: AURORA GALAXY BLAST --- */
@@ -345,7 +298,6 @@ body {
   box-shadow: 0 0 40px rgba(236, 72, 153, 0.5), 0 0 70px rgba(99, 102, 241, 0.4);
   position: relative;
 }
-
 .alert-card.gift-aurora::before {
   content: '';
   position: absolute;
@@ -356,29 +308,17 @@ body {
   z-index: -1;
   animation: aurora-border 3s ease infinite;
 }
-
 .alert-card.gift-aurora h4 {
   background: linear-gradient(90deg, #f472b6, #c084fc, #38bdf8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-
-.alert-card.gift-aurora .alert-amount {
-  color: #e0e7ff;
-}
+.alert-card.gift-aurora .alert-amount { color: #e0e7ff; }
 
 @keyframes aurora-border {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
-  }
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 /* --- GIFT STYLE 4: ARCADE RETRO 8-BIT --- */
@@ -390,37 +330,18 @@ body {
   font-family: 'Press Start 2P', monospace;
   animation: arcade-bounce 0.6s infinite alternate;
 }
-
 .alert-card.gift-arcade .alert-icon-wrap {
   border-radius: 0;
   background: #1e1b4b;
   border: 2px solid #facc15;
 }
-
-.alert-card.gift-arcade h4 {
-  font-size: 10px;
-  color: #facc15;
-  letter-spacing: 0;
-}
-
-.alert-card.gift-arcade .alert-user {
-  font-size: 14px;
-  color: #38bdf8;
-}
-
-.alert-card.gift-arcade .alert-amount {
-  font-size: 11px;
-  color: #4ade80;
-}
+.alert-card.gift-arcade h4 { font-size: 10px; color: #facc15; letter-spacing: 0; }
+.alert-card.gift-arcade .alert-user { font-size: 14px; color: #38bdf8; }
+.alert-card.gift-arcade .alert-amount { font-size: 11px; color: #4ade80; }
 
 @keyframes arcade-bounce {
-  0% {
-    transform: translateY(0);
-  }
-
-  100% {
-    transform: translateY(-6px);
-  }
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-6px); }
 }
 
 /* --- GIFT STYLE 5: MINIMALIST FROSTED LUXURY --- */
@@ -432,18 +353,11 @@ body {
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
   border-radius: 30px;
 }
-
 .alert-card.gift-glass .alert-icon-wrap {
   background: rgba(255, 255, 255, 0.12);
 }
-
-.alert-card.gift-glass h4 {
-  color: #cbd5e1;
-}
-
-.alert-card.gift-glass .alert-amount {
-  color: #f8fafc;
-}
+.alert-card.gift-glass h4 { color: #cbd5e1; }
+.alert-card.gift-glass .alert-amount { color: #f8fafc; }
 
 /* 4. Custom Command Broadcast Banner */
 .command-banner-container {
@@ -463,12 +377,10 @@ body {
   transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 85;
 }
-
 .command-banner-container.show {
   transform: translateY(0);
   opacity: 1;
 }
-
 .command-banner-header {
   font-size: 11px;
   font-weight: 800;
@@ -477,7 +389,6 @@ body {
   letter-spacing: 0.08em;
   margin-bottom: 4px;
 }
-
 .command-banner-text {
   font-size: 13px;
   font-weight: 700;
@@ -527,17 +438,9 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   animation: bubble-float-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
-
 @keyframes bubble-float-in {
-  0% {
-    opacity: 0;
-    transform: translateY(25px) scale(0.9);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  0% { opacity: 0; transform: translateY(25px) scale(0.9); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* --- CHAT STYLE 2: CYBERPUNK ANGULAR HUD --- */
@@ -554,17 +457,9 @@ body {
   box-shadow: 0 0 18px rgba(0, 242, 254, 0.25);
   animation: cyber-slide-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-
 @keyframes cyber-slide-in {
-  0% {
-    opacity: 0;
-    transform: translateX(-40px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  0% { opacity: 0; transform: translateX(-40px); }
+  100% { opacity: 1; transform: translateX(0); }
 }
 
 /* --- CHAT STYLE 3: NEON GLOW BOX --- */
@@ -579,19 +474,9 @@ body {
   box-shadow: 0 0 20px rgba(139, 92, 246, 0.45);
   animation: neon-pulse-in 0.4s ease-out forwards;
 }
-
 @keyframes neon-pulse-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.85);
-    box-shadow: 0 0 35px var(--accent-violet);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1);
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.45);
-  }
+  0% { opacity: 0; transform: scale(0.85); box-shadow: 0 0 35px var(--accent-violet); }
+  100% { opacity: 1; transform: scale(1); box-shadow: 0 0 20px rgba(139, 92, 246, 0.45); }
 }
 
 /* --- CHAT STYLE 4: MINIMAL EDITORIAL (CLEAN STRIP) --- */
@@ -606,17 +491,9 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   animation: editorial-fade-in 0.3s ease-out forwards;
 }
-
 @keyframes editorial-fade-in {
-  0% {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 /* --- CHAT STYLE 5: 3D SPRING BOUNCE CARD --- */
@@ -632,58 +509,9 @@ body {
   transform-origin: bottom center;
   animation: card-3d-bounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
-
 @keyframes card-3d-bounce {
-  0% {
-    opacity: 0;
-    transform: perspective(600px) rotateX(-20deg) translateY(30px) scale(0.8);
-  }
-
-  100% {
-    opacity: 1;
-    transform: perspective(600px) rotateX(0deg) translateY(0) scale(1);
-  }
-}
-
-.is-plat-hidden {
-  display: none !important;
-}
-
-@keyframes hud-item-fade-out {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.96);
-  }
-}
-
-body .chat-hud-stack .hud-item.hud-item-exiting {
-  animation: hud-item-fade-out 0.42s cubic-bezier(0.4, 0, 1, 1) forwards !important;
-  pointer-events: none;
-}
-
-.is-plat-hidden {
-  display: none !important;
-}
-
-@keyframes hud-item-fade-out {
-  0% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.96);
-  }
-}
-
-body .chat-hud-stack .hud-item.hud-item-exiting {
-  animation: hud-item-fade-out 0.42s cubic-bezier(0.4, 0, 1, 1) forwards !important;
-  pointer-events: none;
+  0% { opacity: 0; transform: perspective(600px) rotateX(-20deg) translateY(30px) scale(0.8); }
+  100% { opacity: 1; transform: perspective(600px) rotateX(0deg) translateY(0) scale(1); }
 }
 
 /* Chat Card Common Elements */
@@ -715,17 +543,14 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
   padding: 2px 5px;
   border-radius: 4px;
 }
-
 .hud-badge-tk {
   background: rgba(0, 242, 254, 0.2);
   color: var(--tiktok-cyan);
 }
-
 .hud-badge-yt {
   background: rgba(255, 0, 51, 0.2);
   color: #ff4d6d;
 }
-
 .hud-badge-tw {
   background: rgba(145, 70, 255, 0.25);
   color: #c084fc;
@@ -806,17 +631,8 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
 }
 
 @keyframes viewer-pulse {
-
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-
-  50% {
-    transform: scale(1.35);
-    opacity: 0.65;
-  }
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.65; }
 }
 
 .viewer-live-text {
@@ -832,18 +648,9 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
   background: rgba(255, 255, 255, 0.2);
 }
 
-.viewer-plat.tk {
-  color: #f472b6;
-}
-
-.viewer-plat.yt {
-  color: #fb7185;
-}
-
-.viewer-plat.tw {
-  color: #c084fc;
-}
-
+.viewer-plat.tk { color: #f472b6; }
+.viewer-plat.yt { color: #fb7185; }
+.viewer-plat.tw { color: #c084fc; }
 .viewer-plat strong {
   color: #fff;
   font-family: 'JetBrains Mono', monospace;
@@ -881,11 +688,9 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
 .leaderboard-hud-card.is-donation-lb {
   border-color: rgba(16, 185, 129, 0.55);
 }
-
 .leaderboard-hud-card.is-donation-lb .leaderboard-hud-header {
   color: #6ee7b7;
 }
-
 .leaderboard-hud-card.is-donation-lb .lb-user-val {
   color: #34d399;
 }
@@ -893,11 +698,9 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
 .leaderboard-hud-card.is-like-lb {
   border-color: rgba(244, 63, 94, 0.55);
 }
-
 .leaderboard-hud-card.is-like-lb .leaderboard-hud-header {
   color: #fda4af;
 }
-
 .leaderboard-hud-card.is-like-lb .lb-user-val {
   color: #fb7185;
 }
@@ -966,12 +769,10 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
   background: #fbbf24;
   color: #000;
 }
-
 .lb-hud-row.top-2 .lb-rank-badge {
   background: #cbd5e1;
   color: #0f172a;
 }
-
 .lb-hud-row.top-3 .lb-rank-badge {
   background: #d97706;
   color: #fff;
@@ -1020,19 +821,9 @@ body .chat-hud-stack .hud-item.hud-item-exiting {
 }
 
 @keyframes like-float-up {
-  0% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.5) rotate(0deg);
-  }
-
-  20% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(-380px) scale(1.3) rotate(18deg);
-  }
+  0% { opacity: 0; transform: translateY(10px) scale(0.5) rotate(0deg); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-380px) scale(1.3) rotate(18deg); }
 }
 
 /* ========================================================
@@ -1049,7 +840,6 @@ body.theme-dynamic-island .alert-card {
   border-radius: 999px;
   box-shadow: 0 14px 45px rgba(0, 0, 0, 0.85);
 }
-
 body.theme-dynamic-island .leaderboard-hud-card,
 body.theme-dynamic-island .overlay-goal-item {
   border-radius: 22px;
@@ -1151,142 +941,46 @@ body.theme-popup-card .chat-hud-stack {
 
 /* Studio Entrance Animation Presets */
 @keyframes obsSpringIsland {
-  0% {
-    transform: scaleX(0.35) scaleY(0.75);
-    opacity: 0.2;
-  }
-
-  65% {
-    transform: scaleX(1.03) scaleY(1.02);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scaleX(1) scaleY(1);
-    opacity: 1;
-  }
+  0% { transform: scaleX(0.35) scaleY(0.75); opacity: 0.2; }
+  65% { transform: scaleX(1.03) scaleY(1.02); opacity: 1; }
+  100% { transform: scaleX(1) scaleY(1); opacity: 1; }
 }
-
 @keyframes obsElasticBounce {
-  0% {
-    transform: scale(0.45) translateY(22px);
-    opacity: 0;
-  }
-
-  55% {
-    transform: scale(1.06) translateY(-4px);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
+  0% { transform: scale(0.45) translateY(22px); opacity: 0; }
+  55% { transform: scale(1.06) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
 }
-
 @keyframes obsCyberSlide {
-  0% {
-    transform: translateX(-40px) skewX(-5deg);
-    opacity: 0;
-  }
-
-  100% {
-    transform: translateX(0) skewX(0);
-    opacity: 1;
-  }
+  0% { transform: translateX(-40px) skewX(-5deg); opacity: 0; }
+  100% { transform: translateX(0) skewX(0); opacity: 1; }
 }
-
 @keyframes obsNeonGlitch {
-  0% {
-    transform: translate(0);
-    opacity: 0;
-    filter: hue-rotate(90deg);
-  }
-
-  30% {
-    transform: translate(-5px, 2px);
-    opacity: 1;
-  }
-
-  60% {
-    transform: translate(5px, -2px);
-    filter: hue-rotate(-90deg);
-  }
-
-  100% {
-    transform: translate(0);
-    opacity: 1;
-    filter: hue-rotate(0deg);
-  }
+  0% { transform: translate(0); opacity: 0; filter: hue-rotate(90deg); }
+  30% { transform: translate(-5px, 2px); opacity: 1; }
+  60% { transform: translate(5px, -2px); filter: hue-rotate(-90deg); }
+  100% { transform: translate(0); opacity: 1; filter: hue-rotate(0deg); }
 }
-
 @keyframes obsFloatingGlass {
-  0% {
-    transform: translateY(16px) scale(0.95);
-    opacity: 0;
-  }
-
-  100% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
+  0% { transform: translateY(16px) scale(0.95); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
 }
-
 @keyframes obsPopUpBounce {
-  0% {
-    transform: scale(0.4) translateY(36px);
-    opacity: 0;
-  }
-
-  60% {
-    transform: scale(1.08) translateY(-4px);
-    opacity: 1;
-  }
-
-  85% {
-    transform: scale(0.97) translateY(1px);
-  }
-
-  100% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
+  0% { transform: scale(0.4) translateY(36px); opacity: 0; }
+  60% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+  85% { transform: scale(0.97) translateY(1px); }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
-body.anim-spring-island .hud-item {
-  animation: obsSpringIsland 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
-}
-
-body.anim-elastic-bounce .hud-item {
-  animation: obsElasticBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
-}
-
-body.anim-cyber-slide .hud-item {
-  animation: obsCyberSlide 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-}
-
-body.anim-neon-glitch .hud-item {
-  animation: obsNeonGlitch 0.4s steps(2, end) forwards !important;
-}
-
-body.anim-floating-glass .hud-item {
-  animation: obsFloatingGlass 0.5s ease-out forwards !important;
-}
-
-body.anim-popup-bounce .hud-item {
-  animation: obsPopUpBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
-}
+body.anim-spring-island .hud-item { animation: obsSpringIsland 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important; }
+body.anim-elastic-bounce .hud-item { animation: obsElasticBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important; }
+body.anim-cyber-slide .hud-item { animation: obsCyberSlide 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards !important; }
+body.anim-neon-glitch .hud-item { animation: obsNeonGlitch 0.4s steps(2, end) forwards !important; }
+body.anim-floating-glass .hud-item { animation: obsFloatingGlass 0.5s ease-out forwards !important; }
+body.anim-popup-bounce .hud-item { animation: obsPopUpBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important; }
 
 @keyframes obsHudExit {
-  0% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(0.88) translateY(-10px);
-  }
+  0% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(0.88) translateY(-10px); }
 }
 
 .hud-item.hud-item-exiting {
@@ -1326,21 +1020,9 @@ body.theme-viewer-visits .viewer-sep.viewer-visits-only {
 }
 
 @keyframes visitNumberBump {
-  0% {
-    transform: scale(1);
-    color: #34d399;
-  }
-
-  45% {
-    transform: scale(1.35);
-    color: #a7f3d0;
-    text-shadow: 0 0 12px rgba(52, 211, 153, 0.8);
-  }
-
-  100% {
-    transform: scale(1);
-    color: #34d399;
-  }
+  0% { transform: scale(1); color: #34d399; }
+  45% { transform: scale(1.35); color: #a7f3d0; text-shadow: 0 0 12px rgba(52, 211, 153, 0.8); }
+  100% { transform: scale(1); color: #34d399; }
 }
 
 body.theme-viewer-visits .hud-item,
@@ -1357,349 +1039,591 @@ body.theme-viewer-visits .alert-card {
   -webkit-backdrop-filter: blur(20px);
 }
 
-
 /* ========================================================
-   9. GPU HARDWARE ACCELERATION & ECO GAMING PERFORMANCE MODE
+   9. GIFT SHOWCASE VS FOLLOW/SUBSCRIBE BANNER (DISTINCT LAYOUTS)
    ======================================================== */
-.chat-hud-stack {
-  contain: layout style;
+.gift-showcase-card {
+  position: relative;
+  flex-direction: column;
+  text-align: center;
+  min-width: 340px;
+  max-width: 480px;
+  padding: 28px 32px 22px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, rgba(35, 23, 6, 0.96), rgba(14, 10, 4, 0.98));
+  border: 2px solid #fbbf24;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 45px rgba(245, 158, 11, 0.45);
 }
 
-.hud-item,
-.like-heart-particle,
-.alert-popup-container,
-.spotlight-pin-container {
-  will-change: transform, opacity;
-  backface-visibility: hidden;
+.gift-ribbon-top {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.5);
 }
 
-/* Saat Eco Gaming Mode aktif: matikan semua backdrop-filter blur, drop-shadow berat, & infinite loop */
-body.eco-mode *,
-body.eco-mode *::before,
-body.eco-mode *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+.gift-showcase-card .alert-icon-wrap {
+  width: 68px;
+  height: 68px;
+  font-size: 36px;
+  margin: 4px auto 4px;
+  border-radius: 22px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.35);
 }
 
-body.eco-mode .overlay-goal-item,
-body.eco-mode .spotlight-card,
-body.eco-mode .alert-card,
-body.eco-mode .command-banner-container,
-body.eco-mode .hud-item,
-body.eco-mode .viewer-hud-pill,
-body.eco-mode .leaderboard-hud-card {
-  background: rgba(11, 14, 22, 0.96) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+.gift-showcase-card .alert-amount {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fde68a;
+  font-size: 14px;
 }
 
-body.eco-mode .alert-card.gift-cyber,
-body.eco-mode .alert-card.gift-golden,
-body.eco-mode .alert-card.gift-aurora::before,
-body.eco-mode .viewer-live-dot {
-  animation: none !important;
+/* Dedicated Follow & Subscribe Upper-Third Banner */
+.sub-follow-container {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-40px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 98;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  justify-content: center;
 }
 
-body.eco-mode .like-heart-particle {
-  filter: none !important;
+.sub-follow-container.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
 
+.sub-banner-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 390px;
+  max-width: 560px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(12, 18, 32, 0.96), rgba(24, 32, 56, 0.96));
+  border: 2px solid rgba(56, 189, 248, 0.75);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.35);
+  backdrop-filter: blur(20px);
+}
+
+.sub-plat-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+  color: #fff;
+}
+.sub-plat-emblem.plat-tt {
+  background: linear-gradient(135deg, #00f2fe, #fe2c55);
+  box-shadow: 0 0 20px rgba(254, 44, 85, 0.5);
+}
+.sub-plat-emblem.plat-yt {
+  background: linear-gradient(135deg, #ff0033, #f97316);
+  box-shadow: 0 0 20px rgba(255, 0, 51, 0.55);
+}
+.sub-plat-emblem.plat-tw {
+  background: linear-gradient(135deg, #9146ff, #ec4899);
+  box-shadow: 0 0 20px rgba(145, 70, 255, 0.6);
+}
+
+.sub-banner-body {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.sub-banner-tag {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #38bdf8;
+}
+.sub-banner-user {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub-banner-msg {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.sub-banner-stamp {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+  flex-shrink: 0;
+}
 
 /* ========================================================
-   10. DISTINCT EVENT CHATBOX COLORS & GRAND GIFT/DONATION CARDS
+   10. EXCLUSIVE NON-OVERLAPPING WIDGET THEMES
+   ======================================================== */
+
+/* CHAT EXCLUSIVE THEMES */
+body.theme-comic-manga .hud-item,
+body.theme-comic-manga .spotlight-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 3px solid #0f172a !important;
+  border-radius: 18px 18px 18px 4px !important;
+  box-shadow: 6px 6px 0px #f43f5e !important;
+}
+body.theme-comic-manga .hud-name { color: #e11d48 !important; font-weight: 900; }
+body.theme-comic-manga .hud-text,
+body.theme-comic-manga .spotlight-text,
+body.theme-comic-manga .spotlight-name { color: #0f172a !important; font-weight: 800; }
+
+body.theme-cyber-terminal .hud-item,
+body.theme-cyber-terminal .spotlight-card {
+  background: rgba(4, 18, 14, 0.94) !important;
+  border: 1px solid #10b981 !important;
+  border-left: 5px solid #34d399 !important;
+  border-radius: 4px !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.35) !important;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* GIFT SHOWCASE EXCLUSIVE THEMES */
+body.theme-sultan-crown .gift-showcase-card {
+  background: radial-gradient(circle at top, rgba(78, 52, 11, 0.97), rgba(18, 12, 3, 0.98));
+  border: 2px solid #facc15;
+  box-shadow: 0 24px 65px rgba(0, 0, 0, 0.85), 0 0 55px rgba(250, 204, 21, 0.55);
+}
+body.theme-mecha-drop .gift-showcase-card {
+  background: linear-gradient(135deg, rgba(8, 15, 32, 0.97), rgba(28, 12, 46, 0.97));
+  border: 2px solid #22d3ee;
+  border-radius: 6px;
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+  box-shadow: 0 0 50px rgba(34, 211, 238, 0.5);
+}
+body.theme-mecha-drop .gift-ribbon-top { background: linear-gradient(90deg, #06b6d4, #8b5cf6); border-radius: 4px; top: 8px; }
+body.theme-hologram-prism .gift-showcase-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(168, 85, 247, 0.22), rgba(56, 189, 248, 0.2));
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(28px);
+  box-shadow: 0 20px 60px rgba(168, 85, 247, 0.45), inset 0 0 30px rgba(255, 255, 255, 0.25);
+}
+body.theme-arcade-jackpot .gift-showcase-card {
+  background: #1a0933;
+  border: 4px solid #f43f5e;
+  border-radius: 0;
+  box-shadow: 8px 8px 0px #facc15;
+  font-family: 'JetBrains Mono', monospace;
+}
+body.theme-inferno-dragon .gift-showcase-card {
+  background: linear-gradient(160deg, rgba(58, 8, 8, 0.97), rgba(20, 5, 5, 0.99));
+  border: 2px solid #fb7185;
+  box-shadow: 0 0 60px rgba(244, 63, 94, 0.65), inset 0 0 25px rgba(251, 113, 133, 0.25);
+}
+body.theme-inferno-dragon .gift-ribbon-top { background: linear-gradient(90deg, #ef4444, #f97316); }
+
+/* FOLLOW & SUBSCRIBE BANNER EXCLUSIVE THEMES */
+body.theme-achievement-pill .sub-banner-card {
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(16, 28, 22, 0.96), rgba(12, 20, 32, 0.96));
+  border: 2px solid #4ade80;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.8), 0 0 32px rgba(74, 222, 128, 0.4);
+}
+body.theme-achievement-pill .sub-banner-tag { color: #4ade80; }
+
+body.theme-vip-ticket .sub-banner-card {
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(30, 15, 50, 0.97), rgba(18, 12, 34, 0.97));
+  border: 2px dashed #f472b6;
+  box-shadow: 0 16px 45px rgba(236, 72, 153, 0.35);
+}
+body.theme-vip-ticket .sub-banner-tag { color: #f472b6; }
+body.theme-vip-ticket .sub-banner-stamp { background: rgba(244, 114, 182, 0.2); border-color: #f472b6; color: #fbcfe8; }
+
+body.theme-esports-slash .sub-banner-card {
+  border-radius: 4px;
+  transform: skewX(-10deg);
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.98), rgba(49, 46, 129, 0.95));
+  border-left: 6px solid #38bdf8;
+  border-right: 6px solid #f43f5e;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+body.theme-sakura-petal .sub-banner-card {
+  border-radius: 26px;
+  background: linear-gradient(135deg, rgba(76, 17, 48, 0.92), rgba(40, 12, 32, 0.95));
+  border: 2px solid #f9a8d4;
+  box-shadow: 0 14px 40px rgba(244, 114, 182, 0.45);
+}
+body.theme-sakura-petal .sub-banner-tag { color: #fbcfe8; }
+
+body.theme-cosmic-starlight .sub-banner-card {
+  border-radius: 22px;
+  background: radial-gradient(circle at left, rgba(49, 46, 129, 0.96), rgba(9, 11, 24, 0.98));
+  border: 2px solid #a78bfa;
+  box-shadow: 0 0 40px rgba(139, 92, 246, 0.5);
+}
+body.theme-cosmic-starlight .sub-banner-tag { color: #c4b5fd; }
+
+/* HUD / COUNTERS / GOALS / LEADERBOARD EXCLUSIVE THEMES */
+body.theme-broadcast-pro .viewer-hud-pill,
+body.theme-broadcast-pro .overlay-goal-item,
+body.theme-broadcast-pro .leaderboard-hud-card {
+  background: linear-gradient(90deg, rgba(10, 14, 26, 0.96), rgba(30, 41, 59, 0.96));
+  border-radius: 6px;
+  border-top: 3px solid #38bdf8;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+}
+
+body.theme-liquid-aurora .viewer-hud-pill,
+body.theme-liquid-aurora .overlay-goal-item,
+body.theme-liquid-aurora .leaderboard-hud-card {
+  background: linear-gradient(120deg, rgba(30, 27, 75, 0.9), rgba(76, 29, 149, 0.88), rgba(15, 118, 110, 0.88));
+  border: 1.5px solid rgba(167, 243, 208, 0.55);
+  border-radius: 22px;
+  box-shadow: 0 0 35px rgba(139, 92, 246, 0.45);
+}
+
+body.theme-prestige-carbon .viewer-hud-pill,
+body.theme-prestige-carbon .overlay-goal-item,
+body.theme-prestige-carbon .leaderboard-hud-card {
+  background: repeating-linear-gradient(45deg, #111318, #111318 6px, #181b22 6px, #181b22 12px);
+  border: 2px solid #eab308;
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), 0 0 22px rgba(234, 179, 8, 0.35);
+}
+
+body.theme-stealth-matte .viewer-hud-pill,
+body.theme-stealth-matte .overlay-goal-item,
+body.theme-stealth-matte .leaderboard-hud-card {
+  background: rgba(9, 10, 14, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+/* ========================================================
+   11. 6 DRAMATICALLY DISTINCT ENTRANCE ANIMATIONS (60 FPS)
+   ======================================================== */
+@keyframes vexPopBounce {
+  0% { opacity: 0; transform: scale(0.15) translateY(45px); }
+  58% { opacity: 1; transform: scale(1.12) translateY(-8px); }
+  80% { transform: scale(0.95) translateY(3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes vex3dFlip {
+  0% { opacity: 0; transform: perspective(750px) rotateX(-110deg) scale(0.8); }
+  65% { opacity: 1; transform: perspective(750px) rotateX(16deg) scale(1.03); }
+  100% { opacity: 1; transform: perspective(750px) rotateX(0deg) scale(1); }
+}
+
+@keyframes vexVortexSpin {
+  0% { opacity: 0; transform: scale(0.08) rotate(-200deg); filter: blur(4px); }
+  70% { opacity: 1; transform: scale(1.07) rotate(8deg); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes vexMeteorSlam {
+  0% { opacity: 0; transform: translateY(-170px) scaleY(1.35) scaleX(0.75); }
+  60% { opacity: 1; transform: translateY(10px) scaleY(0.72) scaleX(1.24); }
+  82% { transform: translateY(-4px) scaleY(1.06) scaleX(0.96); }
+  100% { opacity: 1; transform: translateY(0) scaleY(1) scaleX(1); }
+}
+
+@keyframes vexSpeedWhip {
+  0% { opacity: 0; transform: translateX(-135%) skewX(-28deg); }
+  68% { opacity: 1; transform: translateX(14px) skewX(12deg); }
+  86% { transform: translateX(-4px) skewX(-4deg); }
+  100% { opacity: 1; transform: translateX(0) skewX(0deg); }
+}
+
+@keyframes vexHologramGlitch {
+  0% { opacity: 0; clip-path: inset(48% 50% 48% 50%); filter: hue-rotate(120deg) brightness(2); }
+  35% { opacity: 1; clip-path: inset(44% 0% 44% 0%); transform: translateX(-8px); }
+  65% { clip-path: inset(0% 0% 0% 0%); transform: translateX(6px) skewX(-6deg); filter: hue-rotate(-90deg); }
+  85% { transform: translateX(-3px) skewX(3deg); }
+  100% { opacity: 1; clip-path: inset(0% 0% 0% 0%); transform: translateX(0) skewX(0); filter: hue-rotate(0deg) brightness(1); }
+}
+
+body.anim-popup-bounce .hud-item,
+body.anim-popup-bounce .obs-anim-active,
+body.anim-popup-bounce .spotlight-card,
+body.anim-popup-bounce .viewer-hud-pill,
+body.anim-popup-bounce .overlay-goal-item,
+body.anim-popup-bounce .leaderboard-hud-card {
+  animation: vexPopBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+}
+
+body.anim-3d-flip .hud-item,
+body.anim-3d-flip .obs-anim-active,
+body.anim-3d-flip .spotlight-card,
+body.anim-3d-flip .viewer-hud-pill,
+body.anim-3d-flip .overlay-goal-item,
+body.anim-3d-flip .leaderboard-hud-card {
+  animation: vex3dFlip 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+body.anim-vortex-spin .hud-item,
+body.anim-vortex-spin .obs-anim-active,
+body.anim-vortex-spin .spotlight-card,
+body.anim-vortex-spin .viewer-hud-pill,
+body.anim-vortex-spin .overlay-goal-item,
+body.anim-vortex-spin .leaderboard-hud-card {
+  animation: vexVortexSpin 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+}
+
+body.anim-meteor-slam .hud-item,
+body.anim-meteor-slam .obs-anim-active,
+body.anim-meteor-slam .spotlight-card,
+body.anim-meteor-slam .viewer-hud-pill,
+body.anim-meteor-slam .overlay-goal-item,
+body.anim-meteor-slam .leaderboard-hud-card {
+  animation: vexMeteorSlam 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+body.anim-speed-whip .hud-item,
+body.anim-speed-whip .obs-anim-active,
+body.anim-speed-whip .spotlight-card,
+body.anim-speed-whip .viewer-hud-pill,
+body.anim-speed-whip .overlay-goal-item,
+body.anim-speed-whip .leaderboard-hud-card {
+  animation: vexSpeedWhip 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+body.anim-hologram-glitch .hud-item,
+body.anim-hologram-glitch .obs-anim-active,
+body.anim-hologram-glitch .spotlight-card,
+body.anim-hologram-glitch .viewer-hud-pill,
+body.anim-hologram-glitch .overlay-goal-item,
+body.anim-hologram-glitch .leaderboard-hud-card {
+  animation: vexHologramGlitch 0.62s ease-out forwards !important;
+}
+
+/* ========================================================
+   12. PEMBEDA WARNA EVENT, KARTU GIFT MEGAH, PRESET POLOS & ECO GPU
    ======================================================== */
 .hud-badge-donasi {
   background: linear-gradient(90deg, #f59e0b, #ea580c);
   color: #fff;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
 }
 
-.hud-event-pill {
-  margin-left: auto;
-  font-size: 9px;
+.hud-inline-colon {
+  display: none;
   font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 999px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  margin-right: 5px;
+  color: #e2e8f0;
 }
 
-.hud-event-pill.pill-share {
-  background: rgba(16, 185, 129, 0.25);
-  color: #6ee7b7;
-  border: 1px solid rgba(16, 185, 129, 0.6);
+/* Emas Megah (Royal Gold) untuk Gift & Donasi */
+.hud-item.ev-royal-gold {
+  background: linear-gradient(135deg, rgba(58, 39, 6, 0.96), rgba(26, 17, 4, 0.98)) !important;
+  border: 2px solid #facc15 !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.75), 0 0 24px rgba(250, 204, 21, 0.45) !important;
 }
-
-.hud-event-pill.pill-follow {
-  background: rgba(168, 85, 247, 0.28);
-  color: #e9d5ff;
-  border: 1px solid rgba(168, 85, 247, 0.65);
-}
-
-.hud-event-pill.pill-subscribe {
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.35), rgba(99, 102, 241, 0.4));
-  color: #cffafe;
-  border: 1px solid rgba(34, 211, 238, 0.75);
-  box-shadow: 0 2px 8px rgba(6, 182, 212, 0.35);
-}
-
-.hud-event-pill.pill-join {
-  background: rgba(56, 189, 248, 0.2);
-  color: #bae6fd;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-}
-
-.hud-event-pill.pill-gift {
-  background: linear-gradient(90deg, #f59e0b, #ec4899);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.5);
-}
-
-/* 1. Chatbox BANTU SHARE: Hijau Zamrud Mencolok */
-.hud-item.is-share {
-  background: linear-gradient(135deg, rgba(6, 58, 44, 0.95), rgba(10, 35, 30, 0.96)) !important;
-  border: 2px solid #10b981 !important;
-  box-shadow: 0 8px 26px rgba(16, 185, 129, 0.35) !important;
-}
-
-.hud-share-text {
-  color: #a7f3d0 !important;
-  font-weight: 700 !important;
-}
-
-/* 2. Chatbox FOLLOWER BARU: Ungu Elektrik Neon */
-.hud-item.is-follow {
-  background: linear-gradient(135deg, rgba(46, 16, 101, 0.95), rgba(24, 14, 52, 0.96)) !important;
-  border: 2px solid #a855f7 !important;
-  box-shadow: 0 8px 26px rgba(168, 85, 247, 0.4) !important;
-}
-
-.hud-follow-text {
-  color: #f3e8ff !important;
-  font-weight: 700 !important;
-}
-
-/* 2B. Chatbox SUBSCRIBER / MEMBERSHIP BARU: Cyan Indigo Bintang */
-.hud-item.is-subscribe {
-  background: linear-gradient(135deg, rgba(8, 51, 68, 0.96), rgba(30, 27, 75, 0.96)) !important;
-  border: 2px solid #22d3ee !important;
-  box-shadow: 0 10px 28px rgba(34, 211, 238, 0.42) !important;
-}
-
-.hud-subscribe-text {
-  color: #cffafe !important;
-  font-weight: 800 !important;
-}
-
-/* 3. Chatbox JOIN / MAMPIR: Biru Langit Halus */
-.hud-item.is-member {
-  background: linear-gradient(135deg, rgba(12, 42, 68, 0.88), rgba(10, 22, 38, 0.92)) !important;
-  border: 1px solid rgba(56, 189, 248, 0.55) !important;
-}
-
-.hud-join-text {
-  color: #bae6fd !important;
-}
-
-/* 4. Chatbox GIFT & DONASI: SUPER MEGAH ROYAL GOLD + JUMLAH GIFT */
-.hud-item.is-grand-gift {
-  background: linear-gradient(135deg, rgba(58, 36, 6, 0.97), rgba(28, 16, 6, 0.98), rgba(66, 20, 42, 0.95)) !important;
-  border: 2px solid #fbbf24 !important;
-  box-shadow: 0 12px 35px rgba(245, 158, 11, 0.48), inset 0 0 18px rgba(251, 191, 36, 0.18) !important;
-  padding: 13px 16px !important;
-}
-
-.hud-grand-gift-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.38);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-}
-
-.hud-grand-gift-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.hud-grand-qty {
+.hud-royal-qty {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   padding: 2px 8px;
-  border-radius: 7px;
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  color: #fff;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.45);
-}
-
-.hud-grand-giftname {
-  font-size: 13px;
-  font-weight: 800;
-  color: #fef08a;
-}
-
-.hud-grand-coins {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 800;
-  color: #fde68a;
-  white-space: nowrap;
-}
-
-/* Badge Jumlah Gift & Megah Card pada Center Alert */
-.alert-card {
-  position: relative;
-}
-
-.alert-card.is-megah {
-  border-width: 3px;
-  padding: 20px 32px;
-}
-
-.alert-card.follow-special-alert {
-  border: 2px solid #a855f7 !important;
-  box-shadow: 0 18px 45px rgba(168, 85, 247, 0.5) !important;
-}
-
-.alert-card.subscribe-special-alert {
-  border: 2px solid #22d3ee !important;
-  box-shadow: 0 18px 48px rgba(34, 211, 238, 0.52), inset 0 0 18px rgba(99, 102, 241, 0.2) !important;
-}
-
-.alert-qty-badge {
-  position: absolute;
-  top: -14px;
-  right: 22px;
-  background: linear-gradient(90deg, #f59e0b, #ef4444, #ec4899);
-  color: #ffffff;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 4px 12px;
+  margin-right: 5px;
   border-radius: 999px;
-  letter-spacing: 0.06em;
-  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(90deg, #facc15, #f59e0b);
+  color: #1c1917;
+  font-size: 11px;
+  font-weight: 900;
+  font-family: 'JetBrains Mono', monospace;
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.5);
 }
 
-/* ========================================================
-   11. PRO STREAMER CLEAN TRANSPARENT & FULL CUSTOM CHAT ENGINE
-   ======================================================== */
-body .chat-hud-stack.is-custom-chat-engine {
-  gap: var(--cc-gap, 5px) !important;
-  font-family: var(--cc-font-family, 'Inter', sans-serif) !important;
+/* Hijau Zamrud untuk Bantu Share */
+.hud-item.ev-emerald-share {
+  background: linear-gradient(135deg, rgba(6, 48, 35, 0.94), rgba(4, 28, 22, 0.96)) !important;
+  border: 1.5px solid #10b981 !important;
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.3) !important;
+}
+.hud-share-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  margin-right: 5px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid #34d399;
+  color: #6ee7b7;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
 }
 
-body .chat-hud-stack.is-custom-chat-engine.is-align-right {
-  align-items: flex-end;
-  align-self: flex-end;
-  text-align: right;
+/* Ungu Elektrik untuk Follower / Subscriber Baru */
+.hud-item.ev-electric-purple {
+  background: linear-gradient(135deg, rgba(46, 16, 85, 0.94), rgba(24, 10, 48, 0.96)) !important;
+  border: 1.5px solid #a855f7 !important;
+  box-shadow: 0 10px 26px rgba(168, 85, 247, 0.35) !important;
+}
+.hud-follow-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  margin-right: 5px;
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.25);
+  border: 1px solid #c084fc;
+  color: #e9d5ff;
+  font-size: 10px;
+  font-weight: 900;
 }
 
-body .chat-hud-stack.is-custom-chat-engine.is-fit-content .hud-item {
-  width: fit-content;
-  max-width: 100%;
+/* Biru Langit untuk Join / Mampir */
+.hud-item.ev-sky-join {
+  background: linear-gradient(135deg, rgba(8, 38, 62, 0.9), rgba(7, 22, 38, 0.94)) !important;
+  border: 1.5px solid #38bdf8 !important;
+}
+.hud-join-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-right: 5px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 800;
 }
 
-/* Override kotak background, border, radius, & shadow saat Custom Box aktif */
-body .chat-hud-stack.is-custom-chat-engine.is-custom-box .hud-item:not(.is-grand-gift):not(.is-share):not(.is-follow):not(.is-subscribe):not(.is-member),
-body.eco-mode .chat-hud-stack.is-custom-chat-engine.is-custom-box .hud-item:not(.is-grand-gift):not(.is-share):not(.is-follow):not(.is-subscribe):not(.is-member) {
-  background: var(--cc-bg, transparent) !important;
-  border: var(--cc-border, none) !important;
-  border-radius: var(--cc-radius, 8px) !important;
-  padding: var(--cc-pad, 2px 4px) !important;
-  clip-path: none !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+/* 3 PRESET BERSIH ALA STREAMER BESAR + FULL CUSTOMIZER */
+.chat-hud-stack.layout-inline .hud-item {
+  align-items: center;
+  padding: 5px 10px;
+}
+.chat-hud-stack.layout-inline .hud-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+.chat-hud-stack.layout-inline .hud-header {
+  display: inline-flex;
+  margin-bottom: 0;
+}
+.chat-hud-stack.layout-inline .hud-inline-colon {
+  display: inline;
+}
+.chat-hud-stack.layout-inline .hud-body-wrap {
+  display: inline;
+}
+
+/* Preset 1: Polos Transparan (Stream Besar - 0% kotak latar + Pro Black Stroke) */
+body.theme-polos-transparan .hud-item,
+.chat-hud-stack.preset-polos-transparan .hud-item {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 2px 4px !important;
+}
+
+/* Preset 2: Polos Putih Monokrom */
+body.theme-polos-putih .hud-item,
+.chat-hud-stack.preset-polos-putih .hud-item {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 2px 4px !important;
+}
+body.theme-polos-putih .hud-name,
+.chat-hud-stack.preset-polos-putih .hud-name {
+  color: #ffffff !important;
+}
+
+/* Preset 3: Soft Pill Minimalis */
+body.theme-soft-pill .hud-item,
+.chat-hud-stack.preset-soft-pill .hud-item {
+  background: rgba(12, 15, 24, 0.52) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  padding: 6px 14px !important;
+}
+
+/* Full Customizer CSS Vars */
+.chat-hud-stack.preset-custom .hud-item {
+  background: var(--chat-custom-bg, rgba(14, 17, 24, 0.88)) !important;
+  border: 1px solid var(--chat-custom-border, rgba(255, 255, 255, 0.16)) !important;
+  border-radius: var(--chat-custom-radius, 18px) !important;
+  font-family: var(--chat-custom-font, 'Plus Jakarta Sans'), sans-serif !important;
+}
+.chat-hud-stack.preset-custom .hud-text,
+.chat-hud-stack.preset-custom .hud-name {
+  font-size: var(--chat-custom-size, 13px) !important;
+  font-weight: var(--chat-custom-weight, 600) !important;
+}
+
+/* 4 Mode Text Outline / Shadow */
+.chat-hud-stack.shadow-none .hud-text,
+.chat-hud-stack.shadow-none .hud-name { text-shadow: none !important; }
+.chat-hud-stack.shadow-soft .hud-text,
+.chat-hud-stack.shadow-soft .hud-name { text-shadow: 0 2px 5px rgba(0, 0, 0, 0.85) !important; }
+.chat-hud-stack.shadow-pro-stroke .hud-text,
+.chat-hud-stack.shadow-pro-stroke .hud-name,
+.chat-hud-stack.shadow-pro-stroke .hud-inline-colon {
+  text-shadow:
+    -1.5px -1.5px 0 #000,
+     1.5px -1.5px 0 #000,
+    -1.5px  1.5px 0 #000,
+     1.5px  1.5px 0 #000,
+     0px    2px   6px rgba(0, 0, 0, 0.95) !important;
+}
+.chat-hud-stack.shadow-neon-glow .hud-text,
+.chat-hud-stack.shadow-neon-glow .hud-name {
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.85), 0 2px 4px #000 !important;
+}
+
+.chat-hud-stack.hide-avatars .hud-avatar { display: none !important; }
+.chat-hud-stack.hide-badges .hud-plat-badge { display: none !important; }
+
+.sub-follow-container { flex-direction: column; align-items: center; gap: 10px; }
+.sub-media-box { max-width: 240px; max-height: 180px; }
+
+/* ECO GPU MODE (?eco=1 atau tombol Eco GPU Studio) */
+body.eco-gpu *,
+body.eco-gpu *::before,
+body.eco-gpu *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-body .chat-hud-stack.is-custom-chat-engine.is-custom-box .hud-item::before {
+.is-plat-hidden {
   display: none !important;
-}
-
-/* Mode 100% Polos Transparan (0% Kotak, 0% Shadow Kotak, Teks Murni Mengambang) */
-body .chat-hud-stack.is-custom-chat-engine.is-bg-transparent .hud-item:not(.is-grand-gift):not(.is-share):not(.is-follow):not(.is-subscribe):not(.is-member),
-body.eco-mode .chat-hud-stack.is-custom-chat-engine.is-bg-transparent .hud-item:not(.is-grand-gift):not(.is-share):not(.is-follow):not(.is-subscribe):not(.is-member) {
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-body:not(.eco-mode) .chat-hud-stack.is-custom-chat-engine.is-glass-blur .hud-item:not(.is-grand-gift):not(.is-share):not(.is-follow):not(.is-subscribe):not(.is-member) {
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-}
-
-/* Tipografi & Text Shadow / Black Stroke Anti-Silau */
-body .chat-hud-stack.is-custom-chat-engine .hud-name,
-body .chat-hud-stack.is-custom-chat-engine .hud-text {
-  font-family: var(--cc-font-family, 'Inter', sans-serif) !important;
-  font-size: var(--cc-font-size, 15px) !important;
-  text-shadow: var(--cc-text-shadow, none) !important;
-}
-
-body .chat-hud-stack.is-custom-chat-engine .hud-name {
-  font-weight: 800 !important;
-}
-
-body .chat-hud-stack.is-custom-chat-engine .hud-text {
-  font-weight: var(--cc-font-weight, 700) !important;
-  color: var(--cc-text-color, #ffffff) !important;
-}
-
-/* Layout Inline Rapat Ala Stream Besar (Twitch / YouTube Pro) */
-body .chat-hud-stack.is-custom-chat-engine.is-layout-inline .hud-item:not(.is-grand-gift) {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.hud-avatar.is-inline-avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.hud-inline-line {
-  display: inline;
-  line-height: 1.42;
-  word-break: break-word;
-}
-
-.hud-inline-line .hud-plat-badge {
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 5px;
-  position: relative;
-  top: -1px;
-  text-shadow: none !important;
-}
-
-.hud-inline-line .hud-name {
-  display: inline;
-  white-space: normal;
-  margin-right: 5px;
-}
-
-.hud-inline-line .hud-text {
-  display: inline;
-}
-
-.hud-inline-highlight {
-  font-weight: 800;
-}
-
-.hud-inline-subtle {
-  opacity: 0.9;
-  font-style: italic;
 }

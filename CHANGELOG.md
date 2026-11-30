@@ -5,6 +5,19 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [1.1.4] - 2026-11-30
+
+### Added & Merged (Penyatuan Penuh v1.1.3 + GitHub Main)
+- **Installer Mandiri 100% Native Rust (`src-tauri/src/lib.rs`, `scripts/prepare-tauri-runtime.js`):**
+  - Aplikasi yang diinstal lewat `Vexora-Stream-Setup-1.1.4.exe` (~29,9 MB) kini berjalan **100% di atas Native Rust (Tauri v2)** lengkap dengan *Native Rust System Tray Low-RAM Mode* dan *embedded local runtime* tanpa perlu menginstal Node.js di komputer tujuan.
+- **Perbaikan Koneksi YouTube Live Direct InnerTube & Deteksi Twitch Follow/Subscribe:**
+  - Engine `youtubeConnector.js` menggunakan *Direct InnerTube Live Chat Continuation* sehingga tetap stabil terhubung saat channel sedang live tanpa terhalang HTML scraper lawas.
+  - Deteksi penuh **Twitch Subscriber / Resub / Gift Sub / Follower** (`twitchConnector.js`) yang disatukan dengan **4 Sumber Kontrol ON/OFF Mandiri** (`TikTok Follow`, `TikTok Subscribe`, `YouTube Subscribe/Member`, `Twitch Subscribe`).
+- **Tema & Animasi Eksklusif Berbeda di Tiap Widget + OBS Dock Rapi:**
+  - Setiap dari 11 widget memiliki palet tema & gerakan animasi masuk yang unik (tidak ada yang kembar antar widget), dipadukan dengan tata letak Studio Split-Modal 2 kolom yang rapi, OBS Dock bersih tanpa elemen pengganggu, serta **Toggle ON/OFF per-Platform** (`TT`, `YT`, `TW`, `ID`).
+
+---
+
 ## [1.1.0] - 2026-11-29
 
 ### Added (Fitur Baru)

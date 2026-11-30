@@ -238,7 +238,7 @@ function isTikTokShareEvent(type, rawData) {
         subSource: 'tiktok_sub',
         user,
         content: {
-          text: `${userDisplayName} berlangganan Super Fan / Subscribe di TikTok!`
+          text: `⭐ ${userDisplayName} berlangganan Super Fan / Subscribe di TikTok!`
         },
         timestamp
       };
@@ -279,7 +279,7 @@ function normalizeYouTubeEvent(type, rawData) {
 
   switch (type) {
     case 'chat': {
-      // Cek apakah chat merupakan Super Chat atau Super Sticker
+      // Cek apakah chat merupakan Super Chat atau Member/Subscriber Baru
       const isSuperChat = Boolean(rawData.superchat);
       const isMembership = Boolean(rawData.isMembership || rawData.membership);
       const eventType = isSuperChat ? 'superchat' : isMembership ? 'subscribe' : 'chat';
@@ -321,7 +321,7 @@ function normalizeYouTubeEvent(type, rawData) {
           badges
         },
         content: {
-          text: messageText || (isSuperChat ? 'Mengirim Super Chat!' : isMembership ? 'Bergabung menjadi Member Channel YouTube!' : '')
+          text: messageText || (isSuperChat ? 'Mengirim Super Chat!' : isMembership ? '⭐ Berlangganan Member / Subscribe di YouTube!' : '')
         },
         timestamp
       };
@@ -429,7 +429,7 @@ function normalizeTwitchEvent(type, rawData) {
       };
     }
 
-    if (['sub', 'resub', 'subgift', 'anonsubgift', 'submysterygift'].includes(msgId)) {
+    if (['sub', 'resub', 'subgift', 'anonsubgift', 'submysterygift', 'primepaidupgrade', 'giftpaidupgrade'].includes(msgId)) {
       return {
         id: tags.id || generateEventId('twitch', 'subscribe'),
         platform: 'twitch',
@@ -443,7 +443,7 @@ function normalizeTwitchEvent(type, rawData) {
           badges: [...badges, 'subscriber']
         },
         content: {
-          text: rawData.text ? `${sysMsg} — "${rawData.text}"` : (sysMsg || `${nickname} berlangganan (Subscribe) di Twitch!`)
+          text: rawData.text ? `${sysMsg} — "${rawData.text}"` : (sysMsg || `💜 ${nickname} baru saja Subscribe di Twitch!`)
         },
         timestamp
       };
@@ -461,124 +461,3 @@ module.exports = {
   parseTikTokUser,
   parseTikTokBadges
 };
-
-
-/**
- * Normalisasi event Donasi Platform Lokal Indonesia
- * Mendukung: Saweria, Sociabuzz, Trakteer, BagiBagi, Tako, Karyakarsa, & Custom Webhook
- */
-const DONATION_PROVIDERS = {
-  saweria: { label: 'Saweria', color: '#f59e0b', unitDefault: 'Donasi Saweria' },
-  sociabuzz: { label: 'Sociabuzz', color: '#10b981', unitDefault: 'Dukungan Tribe' },
-  trakteer: { label: 'Trakteer', color: '#e11d48', unitDefault: 'Cendol' },
-  bagibagi: { label: 'BagiBagi', color: '#0ea5e9', unitDefault: 'BagiBagi' },
-  tako: { label: 'Tako', color: '#06b6d4', unitDefault: 'Tako Gift' },
-  karyakarsa: { label: 'KaryaKarsa', color: '#f43f5e', unitDefault: 'Apresiasi' },
-  donation: { label: 'Donasi', color: '#eab308', unitDefault: 'Donasi' }
-};
-
-function formatRupiah(num) {
-  const n = Math.max(0, Math.round(Number(num) || 0));
-  return `Rp ${n.toLocaleString('id-ID')}`;
-}
-
-function parseNumericAmount(val) {
-  if (typeof val === 'number' && !Number.isNaN(val)) return val;
-  if (!val) return 0;
-  const cleaned = String(val).replace(/[^\d]/g, '');
-  return Number(cleaned) || 0;
-}
-
-function normalizeDonationEvent(providerKey = 'saweria', rawData = {}, coinRateIdr = 250) {
-  if (!rawData || typeof rawData !== 'object') return null;
-
-  const key = String(providerKey || 'donation').toLowerCase();
-  const meta = DONATION_PROVIDERS[key] || DONATION_PROVIDERS.donation;
-
-  // Unwrap nested data jika dibungkus { data: {...} } (seperti Saweria WS / BagiBagi)
-  const payload = rawData.data && typeof rawData.data === 'object' && !Array.isArray(rawData.data)
-    ? rawData.data
-    : rawData;
-
-  const donorName =
-    payload.donator_name ||
-    payload.supporter_name ||
-    payload.supporter ||
-    payload.giver_name ||
-    payload.sender_name ||
-    payload.donatur ||
-    payload.name ||
-    payload.username ||
-    'Sultan Dermawan';
-
-  const numericAmount =
-    parseNumericAmount(payload.amount_raw) ||
-    parseNumericAmount(payload.price) ||
-    parseNumericAmount(payload.amount_settled) ||
-    parseNumericAmount(payload.net_amount) ||
-    parseNumericAmount(payload.amount) ||
-    parseNumericAmount(payload.nominal) ||
-    parseNumericAmount(payload.total) ||
-    10000;
-
-  const formattedAmount =
-    typeof payload.amount_formatted === 'string'
-      ? payload.amount_formatted
-      : formatRupiah(numericAmount);
-
-  const quantity = Math.max(1, Number(payload.quantity || payload.count || 1));
-  const unitName = payload.unit || payload.gift_name || meta.unitDefault;
-  const message =
-    payload.message ||
-    payload.supporter_message ||
-    payload.comment ||
-    payload.note ||
-    payload.text ||
-    `Terima kasih dukungannya melalui ${meta.label}!`;
-
-  const avatar =
-    payload.supporter_avatar ||
-    payload.donator_avatar ||
-    payload.avatar ||
-    `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(donorName)}&backgroundColor=${meta.color.replace('#', '')}`;
-
-  const safeRate = Math.max(1, Number(coinRateIdr) || 250);
-  const coinEquivalent = Math.max(1, Math.round(numericAmount / safeRate));
-
-  return {
-    id: payload.id || payload.transaction_id || generateEventId(key, 'superchat'),
-    platform: key,
-    type: 'superchat',
-    isLocalDonation: true,
-    user: {
-      id: `donor_${String(donorName).toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-      username: donorName,
-      nickname: donorName,
-      avatar,
-      badges: ['donatur', key]
-    },
-    content: {
-      text: message,
-      superchat: {
-        amount: formattedAmount,
-        rawAmount: numericAmount,
-        currency: payload.currency || 'IDR',
-        tierColor: meta.color,
-        provider: key,
-        providerLabel: meta.label,
-        unitName,
-        quantity
-      },
-      gift: {
-        name: quantity > 1 ? `${unitName} (${meta.label})` : meta.label,
-        count: quantity,
-        diamonds: coinEquivalent,
-        icon: payload.unit_icon || 'https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f4b0.png'
-      }
-    },
-    timestamp: Date.now()
-  };
-}
-
-module.exports.normalizeDonationEvent = normalizeDonationEvent;
-module.exports.DONATION_PROVIDERS = DONATION_PROVIDERS;
