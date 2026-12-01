@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vexora — Chat Melayang (1-Monitor)</title>
+  <link rel="stylesheet" href="/src/css/floatingChat.css?v=1.1.5">
+</head>
+<body>
+  <div class="float-root" id="floatRoot">
+
+    <!-- 1. TOP COMPACT BAR ALA TIKTOK LIVE STUDIO -->
+    <header class="float-topbar" id="floatDragBar" data-tauri-drag-region>
+      <div class="float-metrics" id="floatMetricsBar" data-tauri-drag-region>
+        <span class="float-live-pill" id="floatLivePill" data-tauri-drag-region>
+          <span class="float-live-dot" id="floatLiveDot"></span>
+          <span id="floatLiveLabel">STANDBY</span>
+        </span>
+        <span class="float-stat" id="floatViewerWrap" title="Total Penonton Aktif">
+          👁️ <strong id="floatViewers">0</strong>
+        </span>
+        <span class="float-stat" title="Total Tap-Tap Likes">
+          ❤️ <strong id="floatLikes">0</strong>
+        </span>
+        <span class="float-stat is-gold" title="Total Koin Gift">
+          🪙 <strong id="floatCoins">0</strong>
+        </span>
+      </div>
+
+      <!-- Kanan Atas: Zona Tombol Kontrol & Smart Unlock Zone (Pojok Kanan Atas) -->
+      <div class="float-actions">
+        <button class="float-icon-btn unlock-only" id="btnFloatSettings" title="Pengaturan Transparansi & Huruf">
+          ⚙️
+        </button>
+        <button class="float-icon-btn unlock-only" id="btnCloseFloating" title="Sembunyikan Chat Melayang">
+          ✕
+        </button>
+        <button class="float-lock-btn" id="btnLockToggle" title="Kunci Posisi & Aktifkan Tembus Klik Mouse (Mode Main Game)">
+          <span id="lockIcon">🔓</span>
+          <span id="lockText">Kunci</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. QUICK SETTINGS DRAWER (Hanya muncul saat tombol ⚙️ diklik dalam mode Buka Kunci) -->
+    <section class="float-settings-drawer" id="floatSettingsDrawer" style="display: none;">
+      <div class="fs-row">
+        <div class="fs-label-wrap">
+          <span>Transparansi Kotak</span>
+          <strong id="lblBgOpacity">55%</strong>
+        </div>
+        <input type="range" id="rngBgOpacity" min="0" max="92" step="2" value="55">
+      </div>
+
+      <div class="fs-row">
+        <div class="fs-label-wrap">
+          <span>Ukuran Huruf</span>
+          <strong id="lblFontSize">13px</strong>
+        </div>
+        <input type="range" id="rngFontSize" min="11" max="18" step="1" value="13">
+      </div>
+
+      <div class="fs-row">
+        <div class="fs-label-wrap">
+          <span>Pesan Hilang Otomatis</span>
+          <select id="selAutoFade" class="fs-select">
+            <option value="0">Tetap di Kotak</option>
+            <option value="15">15 Detik</option>
+            <option value="25">25 Detik</option>
+            <option value="45">45 Detik</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fs-plat-row">
+        <span class="fs-sub">Platform:</span>
+        <button type="button" class="fs-plat-pill is-on" data-plat="tiktok">TT</button>
+        <button type="button" class="fs-plat-pill is-on" data-plat="youtube">YT</button>
+        <button type="button" class="fs-plat-pill is-on" data-plat="twitch">TW</button>
+        <button type="button" class="fs-plat-pill is-on" data-plat="donation">ID</button>
+      </div>
+
+      <div class="fs-toggles-row">
+        <label class="fs-check">
+          <input type="checkbox" id="chkShowStats" checked>
+          <span>Angka Live Atas</span>
+        </label>
+        <label class="fs-check">
+          <input type="checkbox" id="chkShowJoin">
+          <span>Notif Joined</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 3. FILTER TABS (Hanya tampil saat Unlocked agar saat main game layar super bersih) -->
+    <nav class="float-tabs unlock-only" id="floatTabsBar">
+      <button type="button" class="float-tab active" data-filter="all">Semua</button>
+      <button type="button" class="float-tab" data-filter="chat">Chat</button>
+      <button type="button" class="float-tab" data-filter="gift">Gift &amp; Rp</button>
+      <button type="button" class="float-tab" data-filter="follow">Follow/Sub</button>
+      <button type="button" class="float-tab-clear" id="btnFloatClear" title="Bersihkan Layar Chat">🗑️</button>
+    </nav>
+
+    <!-- 4. STICKY RECENT GIFT / DONATION HIGHLIGHT STRIP (Ala TikTok Studio) -->
+    <div class="float-gift-strip" id="floatGiftStrip" style="display: none;"></div>
+
+    <!-- 5. DAFTAR PESAN LIVE CHAT MELAYANG -->
+    <main class="float-chat-list" id="floatChatList">
+      <div class="float-empty" id="floatEmptyState">
+        <div class="float-empty-title">💬 Chat Melayang Siap!</div>
+        <div class="float-empty-desc">
+          Geser kotak ini ke sudut layar game Anda, lalu klik <strong>🔒 Kunci</strong> di kanan atas agar tembus klik mouse saat bermain.
+        </div>
+      </div>
+    </main>
+
+    <!-- 6. BALAS CEPAT MODERATOR (Hanya muncul saat Unlocked) -->
+    <form class="float-reply-bar unlock-only" id="floatReplyForm">
+      <input
+        type="text"
+        id="floatReplyInput"
+        placeholder="Ketik pesan ke overlay..."
+        autocomplete="off"
+      >
+      <button type="submit" title="Kirim Pesan">➤</button>
+    </form>
+
+    <!-- Sudut Tarik Ukuran Jendela (Hanya saat Unlocked) -->
+    <div class="float-resize-hint unlock-only" title="Tarik tepi/sudut jendela untuk mengubah ukuran">◢</div>
+  </div>
+
+  <script src="/src/js/socket.io.min.js"></script>
+  <script src="/src/js/floatingChat.js?v=1.1.5"></script>
+</body>
+</html>

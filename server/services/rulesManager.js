@@ -143,15 +143,16 @@ class RulesManager {
       soundAlerts: {
         audioOutputDeviceId: 'default',
         strictQueue: true,
+        audioDedupV2: true,
         followerMediaUrl: '',
         defaultGiftMediaUrl: '',
         events: {
           join:      { enabled: true,  preset: 'soft_pop',      customUrl: '', volume: 60, cooldownSec: 4, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
           share:     { enabled: true,  preset: 'emerald_bell',  customUrl: '', volume: 75, cooldownSec: 3, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
           chat:      { enabled: false, preset: 'cyber_blip',    customUrl: '', volume: 50, cooldownSec: 2, target: 'streamer_only', platforms: { tiktok: true, youtube: true, twitch: true } },
-          follow:    { enabled: true,  preset: 'level_up',      customUrl: '', volume: 85, cooldownSec: 2, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true } },
-          subscribe: { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true } },
-          gift:      { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'both',          platforms: { tiktok: true, youtube: true, twitch: true, donation: true } }
+          follow:    { enabled: true,  preset: 'level_up',      customUrl: '', volume: 85, cooldownSec: 2, target: 'auto_single',   platforms: { tiktok: true, youtube: true, twitch: true } },
+          subscribe: { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'auto_single',   platforms: { tiktok: true, youtube: true, twitch: true } },
+          gift:      { enabled: true,  preset: 'royal_fanfare', customUrl: '', volume: 90, cooldownSec: 0, target: 'auto_single',   platforms: { tiktok: true, youtube: true, twitch: true, donation: true } }
         }
       },
 
@@ -179,6 +180,7 @@ class RulesManager {
       alertMedia: {
         follow: {
           enabled: true,
+          showMedia: true,
           mediaUrl: 'https://media.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif',
           title: '✨ FOLLOWER BARU BERGABUNG!',
           messageTemplate: 'Selamat datang {user}! Terima kasih sudah follow!',
@@ -187,6 +189,7 @@ class RulesManager {
         },
         subscribe: {
           enabled: true,
+          showMedia: true,
           mediaUrl: 'https://media.giphy.com/media/26tOZ42Mg6pbTUPHW/giphy.gif',
           title: '🌟 SUBSCRIBER / MEMBER BARU!',
           messageTemplate: 'Terima kasih {user} telah berlangganan di {platform}!',
@@ -195,12 +198,73 @@ class RulesManager {
         },
         defaultGift: {
           enabled: true,
+          showMedia: true,
           mediaUrl: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif',
           title: '👑 SULTAN GIFT & DONASI!',
           messageTemplate: '{user} memberikan {amount}!',
           durationSec: 5.5,
           platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
         }
+      },
+
+      // Full Customizer untuk Gift Alert & Follow/Subscribe Alert (Bisa Polos Transparan / Tanpa GIF / Hanya Teks!)
+      giftAlertCustom: {
+        enabled: false,
+        preset: 'sultan-crown',
+        layout: 'inline',
+        showMedia: true,
+        showIcon: true,
+        showHeaderTag: false,
+        showMessage: true,
+        bgEnabled: true,
+        bgColor: '#0c101a',
+        bgOpacity: 65,
+        glassBlur: true,
+        borderEnabled: true,
+        borderColor: '#fbbf24',
+        borderOpacity: 40,
+        borderWidth: 1,
+        borderRadius: 18,
+        glowEnabled: false,
+        fontFamily: 'jakarta',
+        nameSize: 16,
+        detailSize: 13,
+        fontWeight: 700,
+        textShadow: 'outline',
+        nameColor: '#ffffff',
+        accentColor: '#fde047',
+        textColor: '#f8fafc',
+        durationSec: 5
+      },
+
+      followAlertCustom: {
+        enabled: false,
+        preset: 'achievement-pill',
+        layout: 'inline',
+        showMedia: true,
+        showIcon: true,
+        showHeaderTag: false,
+        showMessage: true,
+        showStamp: false,
+        bgEnabled: true,
+        bgColor: '#0c101a',
+        bgOpacity: 60,
+        glassBlur: true,
+        borderEnabled: true,
+        borderColor: '#38bdf8',
+        borderOpacity: 35,
+        borderWidth: 1,
+        borderRadius: 999,
+        glowEnabled: false,
+        fontFamily: 'jakarta',
+        nameSize: 15,
+        detailSize: 12,
+        fontWeight: 700,
+        textShadow: 'outline',
+        nameColor: '#ffffff',
+        accentColor: '#38bdf8',
+        textColor: '#e2e8f0',
+        durationSec: 4.5
       },
 
       customUploads: {
@@ -238,8 +302,9 @@ class RulesManager {
         showBadge: true,
         eventStyleMode: 'minimal',
         showGiftsInChat: true,
-        showFollowShareInChat: false,
+        showFollowShareInChat: true,
         showJoinInChat: false,
+        followChatDefaultV2: true,
         itemGap: 5,
         maxMessages: 12,
         fadeOutSec: 0,
@@ -251,6 +316,20 @@ class RulesManager {
       ttsSettings: {
         enabled: true,
         voice: 'Gadis (Wanita Lembut)',
+        platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
+      },
+
+      // Jendela Chat Melayang 1-Monitor (Ala TikTok LIVE Studio In-Game Overlay)
+      floatingHud: {
+        bgOpacity: 55,           // 0..95% (0% = Polos Transparan Murni, 55% = TikTok Studio Gelap)
+        fontSize: 13,            // 11..18px
+        showStats: true,         // Tampilkan baris Live Viewers, Likes, & Coins di atas
+        showGiftStrip: true,     // Tampilkan strip highlight Gift & Saweran terbaru
+        showJoin: false,         // Sembunyikan "joined/mampir" secara default agar chat tetap fokus
+        autoFadeSec: 0,          // 0 = tetap di daftar, >0 = pudar setelah X detik
+        positionPreset: 'top-right', // 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+        width: 350,
+        height: 460,
         platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
       },
 
@@ -359,13 +438,20 @@ class RulesManager {
             soundAlerts: {
               ...this.config.soundAlerts,
               ...(parsed.soundAlerts || {}),
+              audioDedupV2: true,
               events: Object.keys(this.config.soundAlerts.events).reduce((acc, evK) => {
+                const loadedSlot = parsed.soundAlerts?.events?.[evK] || {};
+                const shouldMigrateBoth =
+                  !parsed.soundAlerts?.audioDedupV2 &&
+                  ['follow', 'subscribe', 'gift'].includes(evK) &&
+                  loadedSlot.target === 'both';
                 acc[evK] = {
                   ...this.config.soundAlerts.events[evK],
-                  ...(parsed.soundAlerts?.events?.[evK] || {}),
+                  ...loadedSlot,
+                  ...(shouldMigrateBoth ? { target: 'auto_single' } : {}),
                   platforms: {
                     ...this.config.soundAlerts.events[evK].platforms,
-                    ...(parsed.soundAlerts?.events?.[evK]?.platforms || {})
+                    ...(loadedSlot.platforms || {})
                   }
                 };
                 return acc;
@@ -376,10 +462,20 @@ class RulesManager {
               ...(parsed.ttsSettings || {}),
               platforms: { ...this.config.ttsSettings.platforms, ...(parsed.ttsSettings?.platforms || {}) }
             },
+            floatingHud: {
+              ...this.config.floatingHud,
+              ...(parsed.floatingHud || {}),
+              platforms: { ...this.config.floatingHud.platforms, ...(parsed.floatingHud?.platforms || {}) }
+            },
+            giftAlertCustom: { ...this.config.giftAlertCustom, ...(parsed.giftAlertCustom || {}) },
+            followAlertCustom: { ...this.config.followAlertCustom, ...(parsed.followAlertCustom || {}) },
             chatCustomizer: { ...this.config.chatCustomizer, ...(parsed.chatCustomizer || {}) },
             chatOverlayCustom: {
               ...this.config.chatOverlayCustom,
               ...(parsed.chatOverlayCustom || {}),
+              ...(parsed.chatOverlayCustom && !parsed.chatOverlayCustom.followChatDefaultV2 && !parsed.chatOverlayCustom.enabled
+                ? { showFollowShareInChat: true, followChatDefaultV2: true }
+                : { followChatDefaultV2: true }),
               platforms: { ...this.config.chatOverlayCustom.platforms, ...(parsed.chatOverlayCustom?.platforms || {}) }
             },
             widgetConfigs: Object.keys(this.config.widgetConfigs).reduce((acc, wK) => {
@@ -502,6 +598,13 @@ class RulesManager {
         platforms: { ...this.config.ttsSettings?.platforms, ...(newConfig.ttsSettings.platforms || {}) }
       };
     }
+    if (newConfig.floatingHud) {
+      merged.floatingHud = {
+        ...this.config.floatingHud,
+        ...newConfig.floatingHud,
+        platforms: { ...this.config.floatingHud?.platforms, ...(newConfig.floatingHud.platforms || {}) }
+      };
+    }
     if (newConfig.alertMedia) {
       merged.alertMedia = {
         follow: {
@@ -541,6 +644,12 @@ class RulesManager {
     if (newConfig.chatCustomizer) {
       merged.chatCustomizer = { ...this.config.chatCustomizer, ...newConfig.chatCustomizer };
     }
+    if (newConfig.giftAlertCustom) {
+      merged.giftAlertCustom = { ...this.config.giftAlertCustom, ...newConfig.giftAlertCustom };
+    }
+    if (newConfig.followAlertCustom) {
+      merged.followAlertCustom = { ...this.config.followAlertCustom, ...newConfig.followAlertCustom };
+    }
     if (newConfig.chatOverlayCustom) {
       merged.chatOverlayCustom = {
         ...this.config.chatOverlayCustom,
@@ -576,6 +685,7 @@ class RulesManager {
   addRule(rule) {
     rule.id = `rule_${Date.now()}`;
     rule.enabled = rule.enabled !== false;
+    rule.showMedia = rule.showMedia !== false;
     rule.platforms = {
       tiktok: true,
       youtube: true,

@@ -62,14 +62,52 @@ app.use(express.static(clientPath));
 app.use('/assets', express.static(assetsPath));
 app.use('/uploads', express.static(uploadsPath));
 
-// Clean Route Aliases for OBS Dock & Modular Overlays
+// Clean Route Aliases for OBS Dock, Floating 1-Monitor HUD, & Modular Overlays
 app.get('/dock', (req, res) => {
   res.sendFile(path.join(clientPath, 'dock.html'));
+});
+
+app.get('/floating', (req, res) => {
+  res.sendFile(path.join(clientPath, 'floating.html'));
 });
 
 app.get(['/overlay', '/overlay/:widget'], (req, res) => {
   res.sendFile(path.join(clientPath, 'overlay.html'));
 });
+
+// State Runtime Jendela Chat Melayang 1-Monitor (Ala TikTok LIVE Studio)
+const floatingRuntimeState = {
+  open: false,
+  locked: false,
+  seq: 0,
+  lastAction: 'init',
+  preset: 'top-right'
+};
+
+// Pelacak Browser Source OBS Aktif & Kunci Anti-Dobel Audio Lintas Scene/Tab
+const activeOverlaySockets = new Map();
+const claimedAudioKeys = new Map();
+
+function canClaimAudioKey(rawKey) {
+  const key = String(rawKey || '').trim();
+  if (!key) return true;
+  const now = Date.now();
+  const prev = claimedAudioKeys.get(key);
+  if (prev && now - prev < 15000) {
+    return false;
+  }
+  claimedAudioKeys.set(key, now);
+  if (claimedAudioKeys.size > 400) {
+    for (const [k, ts] of claimedAudioKeys) {
+      if (now - ts > 20000 || claimedAudioKeys.size > 300) {
+        claimedAudioKeys.delete(k);
+      } else {
+        break;
+      }
+    }
+  }
+  return true;
+}
 
 try {
   if (!__dirname.includes('app.asar')) {
@@ -265,6 +303,7 @@ app.post('/api/rules/test', (req, res) => {
     timestamp: Date.now()
   };
 
+  io.emit('stream_event', mockEvent);
   io.emit('rule_triggered', { rule: target, event: mockEvent });
   res.json({ ok: true, rule: target, event: mockEvent });
 });
@@ -278,8 +317,81 @@ app.get('/api/status', (req, res) => {
     history: queueManager.getHistory(35),
     config: rulesManager.getConfig(),
     leaderboard: rulesManager.getLeaderboard(),
-    donationStatus: donationConnector.getStatus()
+    donationStatus: donationConnector.getStatus(),
+    floatingHudRuntime: floatingRuntimeState,
+    overlayClientsCount: activeOverlaySockets.size
   });
+});
+
+// --- Kontrol Jendela Chat Melayang 1-Monitor (In-Game Floating HUD ala TikTok Studio) ---
+app.get('/api/floating-hud/state', (req, res) => {
+  res.json({
+    ok: true,
+    runtime: floatingRuntimeState,
+    config: rulesManager.getConfig().floatingHud
+  });
+});
+
+app.post('/api/floating-hud/action', (req, res) => {
+  const { action, locked, preset, configPatch, source } = req.body || {};
+
+  if (configPatch && typeof configPatch === 'object') {
+    const updatedCfg = rulesManager.updateConfig({ floatingHud: configPatch });
+    io.emit('config_update', updatedCfg);
+  }
+
+  let shouldBumpSeq = source !== 'native_sync';
+
+  switch (action) {
+    case 'open':
+      floatingRuntimeState.open = true;
+      floatingRuntimeState.lastAction = 'open';
+      if (preset) floatingRuntimeState.preset = preset;
+      break;
+    case 'close':
+      floatingRuntimeState.open = false;
+      floatingRuntimeState.locked = false;
+      floatingRuntimeState.lastAction = 'close';
+      break;
+    case 'toggle':
+      floatingRuntimeState.open = !floatingRuntimeState.open;
+      if (!floatingRuntimeState.open) floatingRuntimeState.locked = false;
+      floatingRuntimeState.lastAction = floatingRuntimeState.open ? 'open' : 'close';
+      break;
+    case 'lock':
+      floatingRuntimeState.locked = true;
+      floatingRuntimeState.lastAction = 'lock';
+      break;
+    case 'unlock':
+      floatingRuntimeState.locked = false;
+      floatingRuntimeState.lastAction = 'unlock';
+      break;
+    case 'toggle_lock':
+      floatingRuntimeState.locked = typeof locked === 'boolean' ? locked : !floatingRuntimeState.locked;
+      floatingRuntimeState.lastAction = floatingRuntimeState.locked ? 'lock' : 'unlock';
+      break;
+    case 'move_preset':
+      floatingRuntimeState.open = true;
+      floatingRuntimeState.preset = preset || 'top-right';
+      floatingRuntimeState.lastAction = 'move_preset';
+      rulesManager.updateConfig({ floatingHud: { positionPreset: floatingRuntimeState.preset } });
+      break;
+    default:
+      if (!action) shouldBumpSeq = false;
+      break;
+  }
+
+  if (shouldBumpSeq) {
+    floatingRuntimeState.seq += 1;
+  }
+
+  const payload = {
+    ok: true,
+    runtime: floatingRuntimeState,
+    config: rulesManager.getConfig().floatingHud
+  };
+  io.emit('floating_hud_state', payload);
+  res.json(payload);
 });
 
 // --- Platform Connections (TikTok, YouTube, Twitch) ---
@@ -886,18 +998,43 @@ app.post('/api/simulate', (req, res) => {
   res.status(400).json({ ok: false, message: 'Jenis simulasi tidak valid.' });
 });
 
-// Socket.IO Connection Handler + Volatile Ping
+// Socket.IO Connection Handler + Volatile Ping + Anti-Dobel Audio Lock
 io.on('connection', (socket) => {
+  const referer = String(socket.handshake?.headers?.referer || '');
+  if (referer.includes('/overlay')) {
+    activeOverlaySockets.set(socket.id, 'all');
+    io.emit('overlay_clients_status', { count: activeOverlaySockets.size });
+  }
+
   socket.emit('stats_update', queueManager.getStats());
   socket.emit('history_batch', queueManager.getHistory(50));
   socket.emit('config_update', rulesManager.getConfig());
   socket.emit('goals_update', rulesManager.getConfig().goals);
   socket.emit('leaderboard_update', rulesManager.getLeaderboard());
+  socket.emit('overlay_clients_status', { count: activeOverlaySockets.size });
 
   const currentPin = queueManager.getPinnedComment();
   if (currentPin) {
     socket.emit('pin_update', currentPin);
   }
+
+  socket.on('register_client', (info) => {
+    if (info?.role === 'overlay') {
+      activeOverlaySockets.set(socket.id, info.widget || 'all');
+      io.emit('overlay_clients_status', { count: activeOverlaySockets.size });
+    }
+  });
+
+  socket.on('claim_event_audio', (payload, ack) => {
+    const granted = canClaimAudioKey(payload?.key);
+    if (typeof ack === 'function') ack(granted);
+  });
+
+  socket.on('disconnect', () => {
+    if (activeOverlaySockets.delete(socket.id)) {
+      io.emit('overlay_clients_status', { count: activeOverlaySockets.size });
+    }
+  });
 
   socket.on('ping_check', (clientTs, ack) => {
     if (typeof ack === 'function') ack(Date.now());

@@ -3,7 +3,8 @@ const path = require('path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-const nsisDir = path.join(ROOT_DIR, 'src-tauri', 'target', 'release', 'bundle', 'nsis');
+const targetBase = process.env.CARGO_TARGET_DIR || path.join(ROOT_DIR, 'src-tauri', 'target');
+const nsisDir = path.join(targetBase, 'release', 'bundle', 'nsis');
 const releaseDir = path.join(ROOT_DIR, 'release');
 
 fs.mkdirSync(releaseDir, { recursive: true });
@@ -43,7 +44,7 @@ if (fs.existsSync(nsisDir)) {
   }
 }
 
-const rawExe = path.join(ROOT_DIR, 'src-tauri', 'target', 'release', 'app.exe');
+const rawExe = path.join(targetBase, 'release', 'app.exe');
 if (fs.existsSync(rawExe)) {
   const versionedExe = path.join(releaseDir, `Vexora Stream (Native Rust) Versi ${pkg.version}.exe`);
   fs.copyFileSync(rawExe, versionedExe);

@@ -182,7 +182,8 @@ export function playStudioSoundQueued({
   sinkId = 'default',
   strictQueue = true,
   forceTest = false,
-  backendUrl = ''
+  backendUrl = '',
+  obsOverlayActive = false
 }) {
   if (!slotConfig) return;
   const chosenSound = slotConfig.customUrl || slotConfig.sound || slotConfig.preset || 'soft_pop';
@@ -190,6 +191,10 @@ export function playStudioSoundQueued({
   if (!forceTest) {
     if (!slotConfig.enabled) return;
     if (slotConfig.target === 'obs_only' || slotConfig.target === 'obs') return;
+    // Mode Anti-Dobel Otomatis: Jika Browser Source OBS sedang terbuka & tersambung, cukup OBS saja yang memutar suara alert agar tidak bergema/dobel!
+    if ((slotConfig.target === 'auto_single' || !slotConfig.target) && obsOverlayActive) {
+      return;
+    }
     const isQueuedSlot = slotKey === 'follow' || slotKey === 'subscribe' || slotKey === 'gift' || strictQueue;
     if (!isQueuedSlot) {
       const cdMs = Math.max(0, Number(slotConfig.cooldownSec || 0)) * 1000;

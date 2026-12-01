@@ -5,6 +5,20 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) 
 
 ---
 
+## [1.1.5] - 2026-12-01
+
+### Added (Fitur Baru 1-Monitor Streamer)
+- **Chat Box Melayang 1-Monitor ala TikTok LIVE Studio (`client/floating.html`, `src-tauri/src/lib.rs`, `main.js`):**
+  - Jendela *frameless* **Always-on-Top** transparan (`0%–92%` opasitas latar + teks *outline* hitam anti-silau) yang menampilkan gabungan **TikTok LIVE**, **YouTube Live**, **Twitch**, dan **Saweran Indonesia** (Saweria, Sociabuzz, Trakteer, BagiBagi, Tako, KaryaKarsa) langsung di atas layar game untuk streamer pengguna **1 Monitor**.
+  - **Bar Atas ala TikTok Studio:** Indikator `🔴 LIVE`, total penonton lintas platform (`👁️`), *likes* (`❤️`), dan koin (`🪙`), disertai **Strip Highlight Gift/Saweran Terbaru**, tab filter instan (`Semua | Chat | Gift & Rp | Follow/Sub`), serta kolom balas cepat moderator saat tidak dikunci.
+  - **Mode Main Game 100% Tembus Klik (`🔒 Kunci / Click-Through`) + Sudut Buka Pintar Tanpa `Alt+Tab`:**
+    - Mengaktifkan `set_ignore_cursor_events(true)` secara native di Rust (Tauri v2) & Electron agar seluruh bidikan/klik mouse tembus langsung ke dalam game.
+    - **Smart Top-Right Unlock Corner:** Arahkan kursor selama ~0,2 detik ke pojok kanan atas panel chat melayang untuk langsung menekan tombol **`🔓 Buka`** tanpa perlu keluar dari game (`Alt+Tab`).
+  - **Kontrol Penuh dari Studio UI & System Tray:**
+    - Tombol cepat **`Chat 1-Monitor`** di Header Bar, banner khusus di **Overlay Hub**, kartu kontrol lengkap di tab **Live Chat & Dock** (4 preset sudut layar `↖ ↗ ↙ ↘`, slider opasitas & ukuran font, toggle platform `TT/YT/TW/ID`), serta menu klik kanan **System Tray**.
+
+---
+
 ## [1.1.4] - 2026-11-30
 
 ### Added & Merged (Penyatuan Penuh v1.1.3 + GitHub Main)

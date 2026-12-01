@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Vexora Stream",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "identifier": "com.vexorastudios.vexorastream",
   "build": {
     "frontendDist": "../client",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Vexora Stream v1.1.4 — Unified Live & Donation Suite",
+        "title": "Vexora Stream v1.1.5 — Unified Live & Donation Suite",
         "width": 1340,
         "height": 860,
         "minWidth": 960,

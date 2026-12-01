@@ -1,0 +1,580 @@
+/* ==========================================================================
+   Vexora Stream — Jendela Chat Melayang 1-Monitor (Ala TikTok LIVE Studio)
+   Dirancang 100% transparan per-piksel, hemat GPU, & anti-silau di atas game.
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #ffffff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root {
+  --float-bg-alpha: 0.55;
+  --float-font-size: 13px;
+}
+
+.float-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(11, 14, 22, var(--float-bg-alpha));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  position: relative;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+/* Saat Mode Main Game (Locked / Click-Through): Hilangkan garis kotak & kontrol ekstra! */
+body.is-locked .float-root {
+  border-color: transparent !important;
+}
+
+body.is-locked .unlock-only {
+  display: none !important;
+}
+
+body.is-locked #floatSettingsDrawer {
+  display: none !important;
+}
+
+/* ==========================================================================
+   1. TOP BAR ALA TIKTOK LIVE STUDIO
+   ========================================================================== */
+.float-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(8, 10, 16, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: move;
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+}
+
+body.is-locked .float-topbar {
+  background: rgba(8, 10, 16, calc(var(--float-bg-alpha) * 0.65));
+  border-bottom-color: transparent;
+  padding: 4px 6px;
+}
+
+body.hide-stats.is-locked .float-metrics {
+  visibility: hidden;
+}
+
+.float-metrics {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  flex: 1;
+}
+
+.float-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.float-live-pill.is-live {
+  background: rgba(244, 63, 94, 0.24);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  color: #ffe4e6;
+}
+
+.float-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.float-live-pill.is-live .float-live-dot {
+  background: #fb7185;
+  box-shadow: 0 0 8px #f43f5e;
+}
+
+.float-stat {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  white-space: nowrap;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+}
+
+.float-stat strong {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  color: #ffffff;
+}
+
+.float-stat.is-gold strong {
+  color: #fde047;
+}
+
+.float-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+  cursor: default;
+  flex-shrink: 0;
+}
+
+.float-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.float-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+#btnCloseFloating:hover {
+  background: rgba(244, 63, 94, 0.35);
+  border-color: rgba(244, 63, 94, 0.65);
+}
+
+/* Tombol Kunci / Buka Kunci di Pojok Kanan Atas (Smart Unlock Zone: ~80x26px) */
+.float-lock-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  background: rgba(8, 51, 68, 0.85);
+  color: #cffafe;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  -webkit-app-region: no-drag;
+}
+
+.float-lock-btn:hover {
+  background: rgba(6, 182, 212, 0.4);
+  border-color: #22d3ee;
+}
+
+body.is-locked .float-lock-btn {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.72);
+  padding: 0 7px;
+}
+
+/* Saat kursor diarahkan ke gembok pojok kanan atas pada mode terkunci */
+body.is-locked.is-unlock-hover .float-lock-btn,
+body.is-locked .float-lock-btn:hover {
+  background: rgba(16, 185, 129, 0.92) !important;
+  border-color: #6ee7b7 !important;
+  color: #022c22 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.65);
+  transform: scale(1.04);
+}
+
+/* ==========================================================================
+   2. QUICK SETTINGS DRAWER
+   ========================================================================== */
+.float-settings-drawer {
+  padding: 8px 10px;
+  background: rgba(9, 12, 20, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.fs-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fs-label-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.fs-label-wrap strong {
+  color: #38bdf8;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.float-settings-drawer input[type='range'] {
+  width: 100%;
+  accent-color: #22d3ee;
+  height: 4px;
+  cursor: pointer;
+}
+
+.fs-select {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.fs-plat-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.fs-sub {
+  font-size: 10px;
+  color: #94a3b8;
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.fs-plat-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.8);
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fs-plat-pill.is-on {
+  background: rgba(6, 182, 212, 0.22);
+  border-color: rgba(34, 211, 238, 0.6);
+  color: #e0f2fe;
+}
+
+.fs-toggles-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.fs-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   3. FILTER TABS & STICKY GIFT STRIP
+   ========================================================================== */
+.float-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: rgba(11, 14, 22, 0.65);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.float-tab {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.float-tab.active {
+  background: rgba(99, 102, 241, 0.32);
+  color: #ffffff;
+  border: 1px solid rgba(129, 140, 248, 0.5);
+}
+
+.float-tab-clear {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.float-tab-clear:hover {
+  color: #fb7185;
+}
+
+.float-gift-strip {
+  margin: 5px 7px 0;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.88), rgba(88, 28, 135, 0.82));
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   4. DAFTAR PESAN LIVE CHAT (TAJAM & ANTI-SILAU DI ATAS GAME)
+   ========================================================================== */
+.float-chat-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.is-locked .float-chat-list::-webkit-scrollbar {
+  display: none;
+}
+
+.float-chat-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.float-chat-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+.float-empty {
+  margin: auto 0;
+  text-align: center;
+  padding: 16px 12px;
+  color: #cbd5e1;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+}
+
+.float-empty-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.float-empty-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+
+.fc-item {
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, calc(var(--float-bg-alpha) * 0.45));
+  font-size: var(--float-font-size);
+  line-height: 1.36;
+  word-break: break-word;
+  text-shadow:
+    -1.2px -1.2px 0 #000,
+     1.2px -1.2px 0 #000,
+    -1.2px  1.2px 0 #000,
+     1.2px  1.2px 0 #000,
+     0 1px 4px rgba(0, 0, 0, 0.92);
+  animation: fcSlideIn 0.2s ease-out forwards;
+}
+
+@keyframes fcSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fc-item.is-fading-out {
+  opacity: 0 !important;
+  transform: translateY(-4px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.fc-item.is-gift {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.78), rgba(69, 26, 3, 0.72));
+  border-left: 3px solid #fbbf24;
+}
+
+.fc-item.is-subscribe {
+  background: rgba(8, 51, 68, 0.72);
+  border-left: 3px solid #22d3ee;
+}
+
+.fc-item.is-follow {
+  background: rgba(59, 7, 100, 0.65);
+  border-left: 3px solid #c084fc;
+}
+
+.fc-item.is-share {
+  background: rgba(6, 78, 59, 0.65);
+  border-left: 3px solid #34d399;
+}
+
+.fc-badge {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  margin-right: 4px;
+  text-shadow: none;
+  letter-spacing: 0.03em;
+}
+
+.fc-badge.plat-tiktok {
+  background: rgba(6, 182, 212, 0.32);
+  color: #67e8f9;
+  border: 1px solid rgba(34, 211, 238, 0.5);
+}
+
+.fc-badge.plat-youtube {
+  background: rgba(244, 63, 94, 0.32);
+  color: #fda4af;
+  border: 1px solid rgba(251, 113, 133, 0.5);
+}
+
+.fc-badge.plat-twitch {
+  background: rgba(168, 85, 247, 0.32);
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.5);
+}
+
+.fc-badge.plat-donation {
+  background: rgba(245, 158, 11, 0.38);
+  color: #fef08a;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+}
+
+.fc-badge.plat-host {
+  background: rgba(99, 102, 241, 0.38);
+  color: #e0e7ff;
+  border: 1px solid rgba(129, 140, 248, 0.55);
+}
+
+.fc-user {
+  font-weight: 800;
+  margin-right: 4px;
+}
+
+.fc-msg {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.fc-item.is-gift .fc-msg {
+  color: #fef08a;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   5. REPLY BAR & RESIZE HANDLE (UNLOCKED ONLY)
+   ========================================================================== */
+.float-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  background: rgba(8, 10, 16, 0.85);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.float-reply-bar input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: #ffffff;
+  font-size: 11px;
+  outline: none;
+}
+
+.float-reply-bar input:focus {
+  border-color: #22d3ee;
+}
+
+.float-reply-bar button {
+  width: 28px;
+  height: 26px;
+  border-radius: 8px;
+  border: none;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.float-reply-bar button:hover {
+  background: #6366f1;
+}
+
+.float-resize-hint {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}

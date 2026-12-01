@@ -5,7 +5,7 @@
  * sementara server OBS port 3333 & koneksi Live tetap berjalan di latar belakang.
  */
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, clipboard, screen, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const APP_VERSION = require('./package.json').version || '1.1.1';
@@ -17,6 +17,9 @@ if (!gotTheLock) {
   app.quit();
 } else {
   let mainWindow = null;
+  let floatingWindow = null;
+  let floatingLocked = false;
+  let lastFloatingSeq = -1;
   let tray = null;
   let isQuitting = false;
   let trayNoticeShown = false;
@@ -38,8 +41,98 @@ if (!gotTheLock) {
   const activePort = PORT || 3333;
   const serverUrl = `http://localhost:${activePort}`;
   const dockUrl = `${serverUrl}/dock`;
+  const floatingUrl = `${serverUrl}/floating`;
   const overlayUrl = `${serverUrl}/overlay/all-in-one`;
   const iconPath = path.join(__dirname, 'assets', 'icon.ico');
+
+  function positionFloatingElectronWindow(preset = 'top-right') {
+    if (!floatingWindow || floatingWindow.isDestroyed()) return;
+    const primary = screen.getPrimaryDisplay();
+    const { x: workX, y: workY, width: workW, height: workH } = primary.workArea;
+    const [winW, winH] = floatingWindow.getSize();
+    const margin = 18;
+    let nx = workX + workW - winW - margin;
+    let ny = workY + margin;
+    if (preset === 'top-left') {
+      nx = workX + margin;
+      ny = workY + margin;
+    } else if (preset === 'bottom-left') {
+      nx = workX + margin;
+      ny = workY + workH - winH - margin;
+    } else if (preset === 'bottom-right') {
+      nx = workX + workW - winW - margin;
+      ny = workY + workH - winH - margin;
+    }
+    floatingWindow.setPosition(Math.round(nx), Math.round(ny));
+  }
+
+  function applyElectronFloatingLock(locked) {
+    floatingLocked = Boolean(locked);
+    if (!floatingWindow || floatingWindow.isDestroyed()) return;
+    floatingWindow.setAlwaysOnTop(true, 'screen-saver');
+    if (floatingLocked) {
+      floatingWindow.setIgnoreMouseEvents(true, { forward: true });
+    } else {
+      floatingWindow.setIgnoreMouseEvents(false);
+    }
+  }
+
+  function openOrShowFloatingWindow(preset = 'top-right', forceMove = false) {
+    if (floatingWindow && !floatingWindow.isDestroyed()) {
+      floatingWindow.show();
+      floatingWindow.setAlwaysOnTop(true, 'screen-saver');
+      if (forceMove) positionFloatingElectronWindow(preset);
+      return;
+    }
+
+    floatingWindow = new BrowserWindow({
+      width: 350,
+      height: 460,
+      minWidth: 250,
+      minHeight: 200,
+      frame: false,
+      transparent: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      resizable: true,
+      skipTaskbar: false,
+      title: 'Vexora — Chat Melayang (1-Monitor)',
+      icon: fs.existsSync(iconPath) ? iconPath : undefined,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        backgroundThrottling: false
+      }
+    });
+
+    floatingWindow.setAlwaysOnTop(true, 'screen-saver');
+    positionFloatingElectronWindow(preset);
+    floatingWindow.loadURL(floatingUrl);
+    applyElectronFloatingLock(floatingLocked);
+
+    floatingWindow.on('closed', () => {
+      floatingWindow = null;
+      floatingLocked = false;
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: activePort,
+        path: '/api/floating-hud/action',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      req.on('error', () => {});
+      req.write(JSON.stringify({ action: 'close', source: 'native_sync' }));
+      req.end();
+    });
+  }
+
+  function closeFloatingWindow() {
+    floatingLocked = false;
+    if (floatingWindow && !floatingWindow.isDestroyed()) {
+      floatingWindow.close();
+      floatingWindow = null;
+    }
+  }
 
   function waitForLocalServer(retries = 30) {
     return new Promise((resolve) => {
@@ -86,6 +179,17 @@ if (!gotTheLock) {
           {
             label: 'Buka Vexora Studio',
             click: () => reopenStudioWindow()
+          },
+          {
+            label: '💬 Buka / Tutup Chat Melayang (1-Monitor)',
+            click: () => {
+              if (floatingWindow && !floatingWindow.isDestroyed()) closeFloatingWindow();
+              else openOrShowFloatingWindow('top-right', false);
+            }
+          },
+          {
+            label: '🔒 Kunci / Buka Tembus Klik Chat Melayang',
+            click: () => applyElectronFloatingLock(!floatingLocked)
           },
           { type: 'separator' },
           {
@@ -316,6 +420,70 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     createSystemTray();
     createMainWindow();
+
+    // Global Hotkey Alt+Shift+L untuk Kunci/Buka Tembus Klik saat di dalam game
+    try {
+      globalShortcut.register('Alt+Shift+L', () => {
+        if (!floatingWindow || floatingWindow.isDestroyed()) return;
+        const next = !floatingLocked;
+        applyElectronFloatingLock(next);
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port: activePort,
+          path: '/api/floating-hud/action',
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        req.on('error', () => {});
+        req.write(JSON.stringify({ action: next ? 'lock' : 'unlock' }));
+        req.end();
+      });
+    } catch (_) {}
+
+    // Watcher Smart Unlock Zone & sinkronisasi perintah dari Studio UI
+    setInterval(() => {
+      if (floatingLocked && floatingWindow && !floatingWindow.isDestroyed()) {
+        try {
+          const cursor = screen.getCursorScreenPoint();
+          const bounds = floatingWindow.getBounds();
+          const inCorner =
+            cursor.x >= bounds.x + bounds.width - 92 &&
+            cursor.x <= bounds.x + bounds.width + 4 &&
+            cursor.y >= bounds.y - 4 &&
+            cursor.y <= bounds.y + 36;
+          floatingWindow.setIgnoreMouseEvents(!inCorner, inCorner ? undefined : { forward: true });
+          floatingWindow.webContents
+            .executeJavaScript(`window.__setUnlockHover && window.__setUnlockHover(${inCorner});`)
+            .catch(() => {});
+        } catch (_) {}
+      }
+
+      const req = http.get(`http://127.0.0.1:${activePort}/api/floating-hud/state`, (res) => {
+        let raw = '';
+        res.on('data', (c) => { raw += c; });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(raw);
+            const rt = parsed?.runtime;
+            if (!rt) return;
+            if (lastFloatingSeq === -1) {
+              lastFloatingSeq = rt.seq;
+              return;
+            }
+            if (rt.seq !== lastFloatingSeq) {
+              lastFloatingSeq = rt.seq;
+              if (rt.open) {
+                openOrShowFloatingWindow(rt.preset || 'top-right', rt.lastAction === 'move_preset');
+                applyElectronFloatingLock(Boolean(rt.locked));
+              } else {
+                closeFloatingWindow();
+              }
+            }
+          } catch (_) {}
+        });
+      });
+      req.on('error', () => {});
+    }, 260);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow();

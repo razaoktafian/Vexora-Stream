@@ -87,10 +87,10 @@ const SOUND_ACTIVITY_SLOTS = [
 const DONATION_WEBHOOK_CARDS = [
   {
     id: 'sociabuzz',
-    name: 'Sociabuzz',
+    name: 'Sociabuzz Tribe',
     badge: 'SOCIABUZZ',
     color: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
-    guide: 'Buka Sociabuzz Tribe -> Edit Overlay / Integrasi -> Webhook URL -> Tempel URL di bawah',
+    guide: 'Menu Sociabuzz: Tribe -> Overlay Live Streaming -> Integrasi / Webhook -> Tempel URL di bawah',
     testAmount: 'Rp 100.000'
   },
   {
@@ -98,7 +98,7 @@ const DONATION_WEBHOOK_CARDS = [
     name: 'Trakteer ID',
     badge: 'TRAKTEER',
     color: 'text-rose-300 bg-rose-500/15 border-rose-500/30',
-    guide: 'Buka Trakteer -> Integrasi -> Custom Webhook -> Tempel URL di bawah',
+    guide: 'Menu Trakteer: Dashboard Creator -> Integrasi -> Webhooks -> Tempel ke Webhook URL -> Simpan',
     testAmount: '5x Cendol (Rp 25.000)'
   },
   {
@@ -106,7 +106,7 @@ const DONATION_WEBHOOK_CARDS = [
     name: 'BagiBagi.co',
     badge: 'BAGIBAGI',
     color: 'text-sky-300 bg-sky-500/15 border-sky-500/30',
-    guide: 'Buka BagiBagi -> Pengaturan Integrasi Webhook -> Tempel URL di bawah',
+    guide: 'Menu BagiBagi: Dashboard -> Pengaturan Overlay / Integrasi Webhook -> Tempel URL di bawah',
     testAmount: 'Rp 30.000'
   },
   {
@@ -114,7 +114,7 @@ const DONATION_WEBHOOK_CARDS = [
     name: 'Tako.id',
     badge: 'TAKO',
     color: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
-    guide: 'Buka Tako.id -> Creator Dashboard -> Integrations / Webhook -> Tempel URL di bawah',
+    guide: 'Menu Tako.id: Creator Dashboard -> Integrations -> Webhook -> Tempel URL di bawah',
     testAmount: 'Rp 75.000'
   },
   {
@@ -122,15 +122,7 @@ const DONATION_WEBHOOK_CARDS = [
     name: 'KaryaKarsa',
     badge: 'KARYAKARSA',
     color: 'text-pink-300 bg-pink-500/15 border-pink-500/30',
-    guide: 'Buka KaryaKarsa -> Stream Overlay / Webhook -> Tempel URL di bawah',
-    testAmount: 'Rp 50.000'
-  },
-  {
-    id: 'saweria',
-    name: 'Saweria (Webhook HTTP Alternatif)',
-    badge: 'SAWERIA HTTP',
-    color: 'text-amber-300 bg-amber-500/15 border-amber-500/30',
-    guide: 'Opsional jika tidak memakai Stream Key langsung di atas (Saweria -> Integration -> Webhook)',
+    guide: 'Menu KaryaKarsa: Dashboard Kreator -> Stream Overlay / Webhook -> Tempel URL di bawah',
     testAmount: 'Rp 50.000'
   }
 ];
@@ -595,18 +587,21 @@ export function SoundsAndMediaPanel({
                     {/* Target Audio */}
                     <div>
                       <select
-                        value={cfg.target || 'streamer_only'}
+                        value={cfg.target || 'auto_single'}
                         onChange={(e) => patchEventSlot(slot.key, 'target', e.target.value, true)}
                         className={`w-full rounded-xl px-2.5 py-2 text-xs font-semibold border focus:outline-none ${cfg.target === 'streamer_only'
                           ? 'bg-cyan-950/40 border-cyan-500/40 text-cyan-200'
                           : cfg.target === 'obs_only'
                             ? 'bg-amber-950/35 border-amber-500/40 text-amber-200'
-                            : 'bg-purple-950/35 border-purple-500/40 text-purple-200'
+                            : cfg.target === 'auto_single'
+                              ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
+                              : 'bg-purple-950/35 border-purple-500/40 text-purple-200'
                           }`}
                       >
+                        <option value="auto_single">✅ Otomatis 1 Suara (Anti-Dobel)</option>
                         <option value="streamer_only">🎧 Hanya Streamer (Privat)</option>
-                        <option value="obs_only">📺 Masuk ke Live OBS</option>
-                        <option value="both">🔊 Keduanya (Streamer + OBS)</option>
+                        <option value="obs_only">📺 Hanya di Browser Source OBS</option>
+                        <option value="both">🔊 Keduanya (Studio + OBS)</option>
                       </select>
                     </div>
 
@@ -796,9 +791,57 @@ export function SoundsAndMediaPanel({
                     label="Platform:"
                   />
 
+                  {/* Pilihan Tampilkan GIF/Video vs Hanya Teks (Matikan GIF) */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#090B10] border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextAm = {
+                          ...am,
+                          [card.key]: { ...itemCfg, showMedia: true }
+                        };
+                        setAm(nextAm);
+                        onSaveConfig({ alertMedia: nextAm });
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                        itemCfg.showMedia !== false
+                          ? 'bg-indigo-600 text-white shadow'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🎬 Pakai GIF / Video
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextAm = {
+                          ...am,
+                          [card.key]: { ...itemCfg, showMedia: false }
+                        };
+                        setAm(nextAm);
+                        onSaveConfig({ alertMedia: nextAm });
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                        itemCfg.showMedia === false
+                          ? 'bg-emerald-600 text-white shadow'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      📝 Hanya Teks (Matikan GIF)
+                    </button>
+                  </div>
+
                   {/* 16:9 Preview Box */}
                   <div className="aspect-video rounded-xl bg-[#090B10] border border-slate-800 flex items-center justify-center overflow-hidden relative">
-                    {previewUrl ? (
+                    {itemCfg.showMedia === false ? (
+                      <div className="text-center px-4 space-y-1">
+                        <div className="text-lg">📝</div>
+                        <div className="text-xs font-bold text-emerald-300">Mode Hanya Teks Aktif</div>
+                        <div className="text-[10px] text-slate-400 leading-snug">
+                          GIF/Video dimatikan. Alert di OBS hanya menampilkan teks & suara notifikasi.
+                        </div>
+                      </div>
+                    ) : previewUrl ? (
                       isVid ? (
                         <video
                           key={previewUrl}
@@ -971,6 +1014,7 @@ export function IndonesianDonationsPanel({
   );
   const [connecting, setConnecting] = useState(false);
   const [testingId, setTestingId] = useState(null);
+  const [activeGuideTab, setActiveGuideTab] = useState('saweria');
 
   useEffect(() => {
     if (donationsConfig?.saweriaStreamKey && !streamKey) setStreamKey(donationsConfig.saweriaStreamKey);
@@ -978,10 +1022,33 @@ export function IndonesianDonationsPanel({
     if (typeof donationsConfig?.webhookToken === 'string') setToken(donationsConfig.webhookToken);
   }, [donationsConfig]);
 
-  const effectiveBase = (tunnelUrl || '').trim().replace(/\/+$/, '') || obsBaseUrl;
+  const cleanTunnel = (tunnelUrl || '').trim().replace(/\/+$/, '');
+  const isTunnelReady = /^https?:\/\/(?!localhost|127\.0\.0\.1)/i.test(cleanTunnel);
+  const effectiveBase = cleanTunnel || obsBaseUrl;
   const buildWebhookUrl = (providerId) => {
     const cleanTok = (token || '').trim();
     return `${effectiveBase}/api/webhooks/${providerId}${cleanTok ? `?token=${encodeURIComponent(cleanTok)}` : ''}`;
+  };
+
+  const handleSaveDonationSettings = async (customTunnel = tunnelUrl) => {
+    const trimmedTunnel = (customTunnel || '').trim().replace(/\/+$/, '');
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('vexora_tunnel_url', trimmedTunnel);
+    }
+    await onSaveConfig({
+      donations: {
+        saweriaStreamKey: streamKey.trim(),
+        coinRateIdr: Math.max(1, Number(coinRate) || 250),
+        webhookToken: token.trim(),
+        ttsEnabled: true
+      }
+    });
+    onNotify(
+      'Pengaturan Donasi Disimpan!',
+      trimmedTunnel
+        ? 'Link publik aktif! Sekarang Anda bisa klik Salin Webhook untuk ditempel ke Sociabuzz/Trakteer.'
+        : `Kurs Rp ${Number(coinRate || 250).toLocaleString('id-ID')} = 1 Koin berhasil disimpan.`
+    );
   };
 
   const handleToggleSaweria = async () => {
@@ -997,7 +1064,7 @@ export function IndonesianDonationsPanel({
 
     const cleanKey = streamKey.trim();
     if (!cleanKey) {
-      onNotify('Stream Key Saweria Kosong', 'Tempel URL Overlay Alert Saweria atau Stream Key Anda terlebih dahulu.');
+      onNotify('Link / Stream Key Saweria Kosong', 'Salin link Alert dari saweria.co/overlays lalu tempel di kolom Saweria terlebih dahulu.');
       return;
     }
 
@@ -1012,10 +1079,10 @@ export function IndonesianDonationsPanel({
       if (data.ok) {
         onNotify(
           'Saweria Terhubung Real-Time!',
-          'Donasi Saweria akan langsung masuk ke antrean OBS & Studio tanpa Ngrok.'
+          'Donasi Saweria akan langsung muncul di Alert OBS, Chat, TTS, & Leaderboard tanpa Ngrok/Webhook!'
         );
       } else {
-        onNotify('Gagal Konek Saweria', data.message || 'Periksa kembali Stream Key / URL Overlay Saweria Anda.');
+        onNotify('Gagal Konek Saweria', data.message || 'Periksa kembali URL Overlay Alert / Stream Key Saweria Anda.');
       }
     } catch (_) {
       onNotify('Server Tidak Terjangkau', 'Pastikan server lokal port 3333 aktif.');
@@ -1033,7 +1100,7 @@ export function IndonesianDonationsPanel({
       });
       onNotify(
         `Simulasi ${providerId.toUpperCase()} Terkirim!`,
-        'Donasi masuk ke Chatbox Emas Megah, Antrean Alert GIF/Video, Target Saweran, & Leaderboard!'
+        'Cek tampilan saweran di Alert OBS, Overlay Chat, Chat Melayang 1-Monitor, & Leaderboard!'
       );
     } catch (_) {
       onNotify('Gagal Simulasi Donasi', 'Pastikan server lokal berjalan.');
@@ -1050,11 +1117,11 @@ export function IndonesianDonationsPanel({
             <Crown className="w-5 h-5 text-amber-400" />
             <h2 className="text-xl font-bold text-white tracking-tight">Integrasi Web Donasi Indonesia</h2>
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-              All-in-One Nusantara
+              Lengkap dengan Tutorial
             </span>
           </div>
           <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-            Gabungkan donasi <strong>Saweria, Sociabuzz, Trakteer, BagiBagi, Tako, & KaryaKarsa</strong> ke dalam antrean alert OBS, suara TTS otomatis, kartu chatbox emas megah, serta klasemen Top Donatur Saweran!
+            Satukan donasi <strong>Saweria, Sociabuzz, Trakteer, BagiBagi, Tako, & KaryaKarsa</strong> ke dalam 1 overlay OBS Vexora (Pop-Up Alert, Suara TTS otomatis, Chat Box, & Klasemen Top Donatur).
           </p>
         </div>
 
@@ -1068,17 +1135,221 @@ export function IndonesianDonationsPanel({
         </div>
       </div>
 
-      {/* Saweria Direct StreamSocket Card */}
+      {/* ================= TUTORIAL INTERAKTIF LANGKAH DEMI LANGKAH ================= */}
+      <div className="p-5 rounded-2xl bg-[#131724] border border-indigo-500/40 space-y-4 shadow-lg">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <span>📚 Tutorial Cara Pakai (Pilih Platform yang Anda Gunakan)</span>
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Jangan bingung! Klik nama platform saweran Anda di bawah untuk melihat urutan langkah dari awal sampai muncul di OBS:
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'saweria', label: '🪙 Saweria (Termudah)' },
+              { id: 'sociabuzz', label: '💚 Sociabuzz' },
+              { id: 'trakteer', label: '🍧 Trakteer' },
+              { id: 'lainnya', label: '🎁 BagiBagi / Tako / KaryaKarsa' },
+              { id: 'obs', label: '🎥 Cara Tampil di OBS' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveGuideTab(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                  activeGuideTab === tab.id
+                    ? 'bg-indigo-600 border-indigo-400 text-white shadow'
+                    : 'bg-[#0B0D14] border-slate-800 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {activeGuideTab === 'saweria' && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-amber-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-amber-400">Langkah 1 • Buka Saweria</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Login ke <strong>saweria.co</strong> di browser &rarr; klik menu <strong>Overlays</strong> &rarr; klik widget <strong>Alert</strong>.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-amber-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-amber-400">Langkah 2 • Salin Link Alert</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Gulir ke bawah halaman Saweria lalu klik tombol <strong>Copy</strong> pada URL Overlay (<code className="text-amber-300">https://saweria.co/overlays/alert?streamKey=...</code>).
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-amber-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-amber-400">Langkah 3 • Tempel di Vexora</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Tempel link tersebut ke <strong>Bagian A (Saweria Direct)</strong> tepat di bawah kotak tutorial ini, lalu klik <strong>Hubungkan Saweria</strong>. <em>(Selesai! Tidak butuh Webhook/Ngrok!)</em>
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-emerald-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-emerald-400">Langkah 4 • Pasang ke OBS</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Jangan pasang link Saweria ke OBS agar tidak dobel! Cukup pasang link dari menu <strong>Overlay Hub</strong> Vexora ke OBS, lalu klik <strong>Test Saweria Rp 50rb</strong>.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeGuideTab === 'sociabuzz' && (
+          <div className="space-y-3 text-xs">
+            <div className="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/30 text-[11px] text-emerald-200 leading-relaxed">
+              💡 <strong>Kenapa Sociabuzz butuh Link Publik (Cloudflare)?</strong> Karena Vexora berjalan lokal di dalam PC Anda (<code className="text-white">localhost:3333</code>), server website Sociabuzz di internet tidak bisa mengirim notifikasi masuk ke PC Anda tanpa alamat jembatan publik. Cukup pakai <strong>Cloudflare Tunnel Gratis (Tanpa Daftar Akun)</strong> di bawah!
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-2">
+                <div className="text-[10px] font-black uppercase text-cyan-400">Langkah 1 • Buka Terminal</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Buka <strong>PowerShell / CMD</strong> di Windows. Jika belum punya Cloudflared, instal 1x saja:
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onCopy('winget install Cloudflare.cloudflared', 'cmd_install_cf')}
+                  className="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-cyan-300 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="truncate">winget install Cloudflare.cloudflared</span>
+                  <Copy className="w-3 h-3 shrink-0 ml-1" />
+                </button>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-2">
+                <div className="text-[10px] font-black uppercase text-cyan-400">Langkah 2 • Nyalakan Jembatan</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Setiap mau live, jalankan perintah ini di CMD/PowerShell lalu salin link <code className="text-emerald-300">https://xxxx.trycloudflare.com</code> yang muncul:
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onCopy('cloudflared tunnel --url http://localhost:3333', 'cmd_run_cf')}
+                  className="w-full py-1.5 px-2 rounded-lg bg-indigo-950/60 hover:bg-indigo-900/60 border border-indigo-500/40 text-[10px] font-mono text-indigo-200 flex items-center justify-between cursor-pointer"
+                >
+                  <span className="truncate">cloudflared tunnel --url http://localhost:3333</span>
+                  <Copy className="w-3 h-3 shrink-0 ml-1" />
+                </button>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-1.5">
+                <div className="text-[10px] font-black uppercase text-cyan-400">Langkah 3 • Tempel & Salin Webhook</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Tempel link <code className="text-emerald-300">https://xxxx.trycloudflare.com</code> tadi ke kotak <strong>Bagian B - Langkah 1</strong> di bawah &rarr; lalu klik <strong>Salin Webhook</strong> pada kartu <strong>Sociabuzz Tribe</strong>.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-emerald-500/30 space-y-1.5">
+                <div className="text-[10px] font-black uppercase text-emerald-400">Langkah 4 • Tempel di Sociabuzz</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Buka <strong>Sociabuzz Tribe</strong> &rarr; <strong>Overlay Live Streaming</strong> &rarr; menu <strong>Integrasi / Webhook</strong> &rarr; tempel ke <strong>Webhook URL</strong> &rarr; Simpan!
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeGuideTab === 'trakteer' && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-2">
+              <div className="text-[10px] font-black uppercase text-rose-400">Langkah 1 • Aktifkan Link Publik</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Sama seperti Sociabuzz, jalankan jembatan gratis di PowerShell/CMD agar Trakteer bisa menghubungi PC Anda:
+              </p>
+              <button
+                type="button"
+                onClick={() => onCopy('cloudflared tunnel --url http://localhost:3333', 'cmd_run_cf_tr')}
+                className="w-full py-1.5 px-2 rounded-lg bg-indigo-950/60 border border-indigo-500/40 text-[10px] font-mono text-indigo-200 flex items-center justify-between cursor-pointer"
+              >
+                <span className="truncate">cloudflared tunnel --url http://localhost:3333</span>
+                <Copy className="w-3 h-3 shrink-0 ml-1" />
+              </button>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-rose-400">Langkah 2 • Tempel di Vexora</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Salin link <code className="text-emerald-300">https://xxxx.trycloudflare.com</code> yang muncul di CMD ke kolom <strong>Bagian B - Langkah 1</strong> di bawah, lalu klik <strong>Salin Webhook</strong> pada kartu <strong>Trakteer ID</strong>.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-slate-800 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-rose-400">Langkah 3 • Dashboard Trakteer</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Buka <strong>trakteer.id/manage</strong> &rarr; menu <strong>Integrasi</strong> &rarr; pilih <strong>Webhooks</strong> &rarr; tempel URL ke kolom <strong>Webhook URL</strong> &rarr; klik <strong>Save</strong>.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-emerald-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-emerald-400">Langkah 4 • Kirim Test Cendol</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Klik <strong>Send Test</strong> di halaman Webhook Trakteer (atau klik <strong>Test</strong> di kartu Trakteer bawah). Jumlah unit seperti <em>"5x Cendol"</em> otomatis tampil!
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeGuideTab === 'lainnya' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-sky-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-sky-400">🎁 BagiBagi.co</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                1. Isi dulu link publik Cloudflare/Ngrok di <strong>Bagian B - Langkah 1</strong> bawah.<br />
+                2. Klik <strong>Salin Webhook</strong> pada kartu <strong>BagiBagi.co</strong>.<br />
+                3. Buka Dashboard BagiBagi &rarr; <strong>Pengaturan / Integrasi Webhook</strong> &rarr; tempel URL &rarr; Simpan.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-cyan-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-cyan-400">🐙 Tako.id</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                1. Isi link publik Cloudflare/Ngrok di <strong>Bagian B - Langkah 1</strong> bawah.<br />
+                2. Klik <strong>Salin Webhook</strong> pada kartu <strong>Tako.id</strong>.<br />
+                3. Buka <strong>Tako Creator Dashboard</strong> &rarr; <strong>Integrations</strong> &rarr; <strong>Webhook</strong> &rarr; tempel URL &rarr; Simpan.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-pink-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-pink-400">🎨 KaryaKarsa</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                1. Isi link publik Cloudflare/Ngrok di <strong>Bagian B - Langkah 1</strong> bawah.<br />
+                2. Klik <strong>Salin Webhook</strong> pada kartu <strong>KaryaKarsa</strong>.<br />
+                3. Buka Dashboard Kreator KaryaKarsa &rarr; <strong>Stream Overlay / Webhook</strong> &rarr; tempel URL &rarr; Simpan.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeGuideTab === 'obs' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-indigo-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-indigo-400">1. Jangan Pasang Link Web Asli ke OBS</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Supaya suara & pop-up tidak menumpuk/dobel, <strong>matikan atau hapus</strong> Browser Source lama dari Saweria/Sociabuzz di OBS. Biarkan Vexora yang mengatur semuanya secara rapi!
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-indigo-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-indigo-400">2. Pasang Browser Source Vexora</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Di OBS Studio, klik <strong>+ Add Source &rarr; Browser</strong> (ukuran <code className="text-cyan-300">1920 x 1080</code>), lalu masukkan link dari menu <strong>Overlay Hub</strong> (misal <em>All-in-One</em> atau per widget terpisah).
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#0B0D14] border border-emerald-500/30 space-y-1.5">
+              <div className="text-[10px] font-black uppercase text-emerald-400">3. Kustomisasi Bebas (Bisa Tanpa GIF!)</div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Ingin tampilan saweran simpel & tidak ramai? Buka <strong>Overlay Hub &rarr; Gift Notification Alert &rarr; Atur Tema & Preview</strong>, pilih <strong>Polos Teks Transparan</strong> atau <strong>Matikan GIF</strong>!
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ================= BAGIAN A: SAWERIA DIRECT STREAMSOCKET ================= */}
       <div className="p-5 rounded-2xl bg-[#131620] border border-amber-500/40 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-black text-sm">
-              SW
+            <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-black text-sm shrink-0">
+              A
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-white">
-                  Saweria Direct StreamSocket (Tanpa Ngrok / Tanpa Tunnel!)
+                  Bagian A — Khusus Pengguna Saweria (Langsung Tanpa Ngrok / Tanpa Webhook!)
                 </h3>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${saweriaConnected
@@ -1086,11 +1357,11 @@ export function IndonesianDonationsPanel({
                     : 'bg-slate-800 text-slate-400 border-slate-700'
                     }`}
                 >
-                  {saweriaConnected ? '● Connected Real-Time' : 'Standby'}
+                  {saweriaConnected ? '● Terhubung Real-Time' : 'Belum Terhubung'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Buka <strong>saweria.co/overlays</strong> → klik <strong>Alert</strong> → salin URL Overlay-nya (atau ambil <code className="text-amber-300">streamKey</code>) lalu tempel di bawah:
+                Cukup tempel URL Overlay Alert dari <strong>saweria.co/overlays</strong> (contoh: <code className="text-amber-300">https://saweria.co/overlays/alert?streamKey=xxxx</code>) lalu klik <strong>Hubungkan Saweria</strong>:
               </p>
             </div>
           </div>
@@ -1112,7 +1383,7 @@ export function IndonesianDonationsPanel({
             value={streamKey}
             onChange={(e) => setStreamKey(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleToggleSaweria()}
-            placeholder="Tempel https://saweria.co/overlays/alert?streamKey=xxxx atau streamKey langsung..."
+            placeholder="Tempel https://saweria.co/overlays/alert?streamKey=xxxx di sini..."
             className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-400"
           />
           <button
@@ -1129,79 +1400,142 @@ export function IndonesianDonationsPanel({
         </div>
       </div>
 
-      {/* 6 Webhook Cards */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <Globe className="w-4 h-4 text-emerald-400" />
-            <span>Endpoint Webhook Sociabuzz, Trakteer, BagiBagi, Tako, & KaryaKarsa</span>
-          </h3>
-          <span className="text-[11px] text-slate-400">
-            Klik <strong>Test</strong> di kartu mana saja untuk mencoba tampilan donasi di OBS & Studio!
-          </span>
+      {/* ================= BAGIAN B: WEBHOOK SOCIABUZZ, TRAKTEER, BAGIBAGI, TAKO, KARYAKARSA ================= */}
+      <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-300 font-black text-sm shrink-0">
+              B
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                Bagian B — Pengguna Sociabuzz, Trakteer, BagiBagi, Tako, & KaryaKarsa (Via Webhook)
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Ikuti <strong>Langkah 1</strong> dulu untuk mengisi link publik, baru salin URL Webhook pada <strong>Langkah 2</strong> ke website donasi Anda.
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {DONATION_WEBHOOK_CARDS.map((card) => {
-            const url = buildWebhookUrl(card.id);
-            const copyKey = `wh_${card.id}`;
-            return (
-              <div
-                key={card.id}
-                className="p-4 rounded-2xl bg-[#131620] border border-slate-800 flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-white">{card.name}</span>
-                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${card.color}`}>
-                      {card.badge}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">{card.guide}</p>
-                  <div className="p-2 rounded-xl bg-[#090B10] border border-slate-800/90 font-mono text-[10px] text-cyan-300 truncate select-all">
-                    {url}
-                  </div>
-                </div>
+        {/* Langkah 1 Webhook: Input Tunnel URL */}
+        <div className={`p-4 rounded-2xl border space-y-3 ${isTunnelReady ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-amber-950/20 border-amber-500/40'}`}>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">
+                Langkah 1
+              </span>
+              <span className="text-xs font-bold text-white">
+                Masukkan Link Jembatan Publik (Cloudflare Tunnel / Ngrok)
+              </span>
+            </div>
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+              isTunnelReady
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+            }`}>
+              {isTunnelReady ? '✅ Link Publik Aktif — Siap Salin Webhook!' : '⚠️ Masih Localhost (Belum Bisa Dipasang di Web Luar)'}
+            </span>
+          </div>
 
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-800/80">
-                  <button
-                    type="button"
-                    onClick={() => onCopy(url, copyKey)}
-                    className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    {copiedId === copyKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedId === copyKey ? 'URL Tersalin!' : 'Salin Webhook'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTestDonation(card.id)}
-                    disabled={testingId === card.id}
-                    title={`Simulasi donasi ${card.testAmount}`}
-                    className="py-2 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/35 text-xs font-semibold flex items-center gap-1 transition cursor-pointer shrink-0"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Test</span>
-                  </button>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={tunnelUrl}
+              onChange={(e) => setTunnelUrl(e.target.value)}
+              placeholder="Contoh: https://stream-kamu.trycloudflare.com (lihat Tutorial Sociabuzz/Trakteer di atas)"
+              className="flex-1 bg-[#0B0D14] border border-slate-700 rounded-xl py-2.5 px-3.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              type="button"
+              onClick={() => handleSaveDonationSettings(tunnelUrl)}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shrink-0 cursor-pointer"
+            >
+              Terapkan Link Publik
+            </button>
+          </div>
+          {!isTunnelReady && (
+            <p className="text-[11px] text-amber-200/90 leading-relaxed">
+              ⚠️ Jangan menempel link yang masih bertuliskan <code className="text-white">http://localhost:3333/...</code> ke website Sociabuzz/Trakteer karena pasti ditolak. Jalankan perintah <code className="text-cyan-300">cloudflared tunnel --url http://localhost:3333</code> di CMD/PowerShell lalu tempel link <code className="text-emerald-300">https://...trycloudflare.com</code> ke kotak di atas terlebih dahulu! (Untuk sekadar mencoba tampilan di OBS, langsung saja klik tombol <strong>Test</strong> di kartu bawah).
+            </p>
+          )}
+        </div>
+
+        {/* Langkah 2 Webhook: 5 Provider Cards */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">
+              Langkah 2
+            </span>
+            <span className="text-xs font-bold text-white">
+              Salin URL Webhook Sesuai Platform & Tempel ke Pengaturan Website Donasi Anda
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {DONATION_WEBHOOK_CARDS.map((card) => {
+              const url = buildWebhookUrl(card.id);
+              const copyKey = `wh_${card.id}`;
+              return (
+                <div
+                  key={card.id}
+                  className="p-4 rounded-2xl bg-[#0E111A] border border-slate-800 flex flex-col justify-between space-y-3.5 hover:border-slate-700 transition"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-white">{card.name}</span>
+                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${card.color}`}>
+                        {card.badge}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">{card.guide}</p>
+                    <div className={`p-2 rounded-xl bg-[#090B10] border font-mono text-[10px] truncate select-all ${
+                      isTunnelReady ? 'border-emerald-500/40 text-emerald-300' : 'border-slate-800/90 text-slate-400'
+                    }`}>
+                      {url}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-800/80">
+                    <button
+                      type="button"
+                      onClick={() => onCopy(url, copyKey)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      {copiedId === copyKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedId === copyKey ? 'URL Tersalin!' : 'Salin Webhook'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTestDonation(card.id)}
+                      disabled={testingId === card.id}
+                      title={`Simulasi donasi ${card.testAmount} ke OBS & Chat`}
+                      className="py-2 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/35 text-xs font-semibold flex items-center gap-1 transition cursor-pointer shrink-0"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Test</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Konversi Koin & Domain Tunnel Webhook */}
+      {/* Pengaturan Lanjutan (Opsional): Kurs Koin Rule & Token */}
       <div className="p-5 rounded-2xl bg-[#131620] border border-slate-800 space-y-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-indigo-400" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-            Konversi Koin Rule & Domain Tunnel Webhook (Opsional)
+            Pengaturan Lanjutan (Opsional) — Kurs Konversi Koin Rule & Token Keamanan
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-[11px] text-slate-300 font-medium mb-1">
-              Kurs Konversi Rupiah = 1 Koin (Untuk Pemicu Multi Gift Rule)
+              Kurs Konversi Rupiah = 1 Koin (Khusus Pemicu Multi Gift Rule)
             </label>
             <div className="relative">
               <span className="absolute left-3 top-2 text-xs text-slate-400 font-mono">Rp</span>
@@ -1214,29 +1548,13 @@ export function IndonesianDonationsPanel({
               />
             </div>
             <p className="text-[10px] text-slate-500 mt-1">
-              Contoh: Rp 250 = 1 Koin → Donasi Rp 50.000 setara 200 Koin pemicu rule.
+              Contoh: Rp 250 = 1 Koin &rarr; Saweran Rp 50.000 dihitung setara 200 Koin untuk memicu aturan spesial di tab Multi Gift & Rules.
             </p>
           </div>
 
           <div>
             <label className="block text-[11px] text-slate-300 font-medium mb-1">
-              URL Publik Cloudflare Tunnel / Ngrok (Khusus Webhook)
-            </label>
-            <input
-              type="text"
-              value={tunnelUrl}
-              onChange={(e) => setTunnelUrl(e.target.value)}
-              placeholder="https://stream-kamu.trycloudflare.com"
-              className="w-full bg-[#0B0D14] border border-slate-800 rounded-xl py-2 px-3 text-xs text-white font-mono"
-            />
-            <p className="text-[10px] text-slate-500 mt-1">
-              Saweria StreamSocket di atas <strong>tidak butuh ini</strong>. Isi hanya jika memakai webhook publik.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-[11px] text-slate-300 font-medium mb-1">
-              Token Keamanan Webhook (Opsional)
+              Token Keamanan Webhook (Biarkan kosong jika tidak dipakai)
             </label>
             <div className="flex gap-2">
               <input
@@ -1248,23 +1566,7 @@ export function IndonesianDonationsPanel({
               />
               <button
                 type="button"
-                onClick={async () => {
-                  if (typeof window !== 'undefined') {
-                    localStorage.setItem('vexora_tunnel_url', tunnelUrl.trim());
-                  }
-                  await onSaveConfig({
-                    donations: {
-                      saweriaStreamKey: streamKey.trim(),
-                      coinRateIdr: Math.max(1, Number(coinRate) || 250),
-                      webhookToken: token.trim(),
-                      ttsEnabled: true
-                    }
-                  });
-                  onNotify(
-                    'Konfigurasi Donasi Disimpan',
-                    `Kurs Rp ${Number(coinRate || 250).toLocaleString('id-ID')} = 1 Koin berhasil disimpan.`
-                  );
-                }}
+                onClick={() => handleSaveDonationSettings(tunnelUrl)}
                 className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shrink-0 cursor-pointer"
               >
                 Simpan

@@ -17,6 +17,21 @@ class TikTokConnector {
     this.isConnecting = false;
     this.reconnectTimer = null;
     this.autoReconnect = true;
+    this.recentSocialDedup = new Map();
+  }
+
+  isDuplicateSocial(event) {
+    if (!event) return false;
+    const key = `${event.user?.id || event.user?.username || 'anon'}:${event.type}`;
+    const now = Date.now();
+    const prev = this.recentSocialDedup.get(key) || 0;
+    if (now - prev < 3500) return true;
+    this.recentSocialDedup.set(key, now);
+    if (this.recentSocialDedup.size > 300) {
+      const oldest = this.recentSocialDedup.keys().next().value;
+      this.recentSocialDedup.delete(oldest);
+    }
+    return false;
   }
 
   async connect(username, apiKey) {
@@ -117,6 +132,10 @@ class TikTokConnector {
     });
 
     this.connection.on('gift', (data) => {
+      // Untuk gift kombo beruntun (giftType === 1), tunggu hingga repeatEnd === true agar tidak memicu alert & suara 2x!
+      if (data && data.giftType === 1 && !data.repeatEnd) {
+        return;
+      }
       const event = normalizeTikTokEvent('gift', data);
       if (event) queueManager.addEvent(event);
     });
@@ -134,22 +153,22 @@ class TikTokConnector {
 
     this.connection.on('social', (data) => {
       const event = normalizeTikTokEvent('social', data);
-      if (event) queueManager.addEvent(event);
+      if (event && !this.isDuplicateSocial(event)) queueManager.addEvent(event);
     });
 
     this.connection.on('follow', (data) => {
       const event = normalizeTikTokEvent('follow', { ...data, displayType: 'follow' });
-      if (event) queueManager.addEvent(event);
+      if (event && !this.isDuplicateSocial(event)) queueManager.addEvent(event);
     });
 
     this.connection.on('subscribe', (data) => {
       const event = normalizeTikTokEvent('subscribe', data);
-      if (event) queueManager.addEvent(event);
+      if (event && !this.isDuplicateSocial(event)) queueManager.addEvent(event);
     });
 
     this.connection.on('share', (data) => {
       const event = normalizeTikTokEvent('share', { ...data, displayType: 'share' });
-      if (event) queueManager.addEvent(event);
+      if (event && !this.isDuplicateSocial(event)) queueManager.addEvent(event);
     });
 
     this.connection.on('roomUser', (data) => {

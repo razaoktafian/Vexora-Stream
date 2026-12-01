@@ -29,7 +29,10 @@ Lihat riwayat pembaruan lengkap di **[CHANGELOG.md](./CHANGELOG.md)** dan cetak 
    - **Follower Baru:** Ungu Elektrik (`➕ FOLLOWER BARU`).
    - **Join / Mampir:** Biru Langit (`👋 MAMPIR`).
    - **Gift & Donasi:** Kartu **Royal Gold Megah** dengan badge jumlah gift mencolok (`x15`, `5x Cendol`, atau nominal `Rp`) — atau dapat diubah menjadi teks polos mengikuti tema chat.
-7. **Ultra-Ringan untuk Gaming (`Eco GPU` & `System Tray Mode`)**
+7. **Chat Box Melayang 1-Monitor ala TikTok LIVE Studio (`Always-on-Top` + `Tembus Klik`)**
+   - Dirancang khusus untuk streamer dengan **1 Monitor** agar tetap bisa membaca chat gabungan (`TikTok`, `YouTube`, `Twitch`, & `Saweran Rp`) langsung di atas layar game (*Borderless Windowed*).
+   - Dilengkapi bar statistik ala TikTok Studio (`🔴 LIVE | 👁️ | ❤️ | 🪙`), strip gift/saweran terbaru, pengaturan opasitas latar transparan (`0%–92%`), **Mode Main Game (`🔒 Tembus Klik` 100% mouse *click-through*)**, serta **Sudut Kanan-Atas Pintar** untuk membuka kunci tanpa perlu `Alt+Tab` (atau lewat klik kanan ikon **System Tray**).
+8. **Ultra-Ringan untuk Gaming (`Eco GPU` & `System Tray Mode`)**
    - *500ms Zero-Data-Loss Batching* (maksimal 2x *redraw*/detik untuk ribuan *tap-like* tanpa kehilangan 1 pun data).
    - Mode **Eco GPU** untuk mematikan efek *blur* berat di OBS & **System Tray Mode** yang membebaskan ~200+ MB RAM saat jendela Studio ditutup.
 
@@ -57,7 +60,7 @@ npm start
 
 ## 📦 Cara Build Installer Mandiri Native Rust (`.exe`)
 
-Membangun installer mandiri **100% Native Rust (Tauri v2)** (`Vexora-Stream-Setup-1.1.4.exe` di folder `release/`) yang bisa diinstal oleh siapa saja tanpa perlu Node.js di PC tujuan, berjalan di `localhost:3333` masing-masing PC, serta dilengkapi *Native Rust System Tray Mode*:
+Membangun installer mandiri **100% Native Rust (Tauri v2)** (`Vexora-Stream-Setup-1.1.5.exe` di folder `release/`) yang bisa diinstal oleh siapa saja tanpa perlu Node.js di PC tujuan, berjalan di `localhost:3333` masing-masing PC, serta dilengkapi *Native Rust System Tray Mode*:
 
 ```bash
 npm run dist:installer

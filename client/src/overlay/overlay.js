@@ -98,6 +98,7 @@
   const VALID_THEMES = [
     'popup-card', 'dynamic-island', 'comic-manga', 'cyber-terminal', 'frosted-glass',
     'polos-transparan', 'polos-putih', 'soft-pill', 'clean-stream', 'clean-mono', 'clean-pill', 'custom-chat',
+    'clean-text', 'minimal-pill', 'clean-glass', 'custom-alert',
     'sultan-crown', 'mecha-drop', 'hologram-prism', 'arcade-jackpot', 'inferno-dragon',
     'achievement-pill', 'vip-ticket', 'esports-slash', 'sakura-petal', 'cosmic-starlight',
     'heart-fountain', 'neon-sparks', 'gold-coins', 'pixel-emojis',
@@ -162,6 +163,7 @@
   let serverAlertMedia = {
     follow: {
       enabled: true,
+      showMedia: true,
       mediaUrl: '',
       title: '✨ FOLLOWER BARU BERGABUNG!',
       messageTemplate: 'Selamat datang {user}! Terima kasih sudah follow!',
@@ -170,6 +172,7 @@
     },
     subscribe: {
       enabled: true,
+      showMedia: true,
       mediaUrl: '',
       title: '🌟 SUBSCRIBER / MEMBER BARU!',
       messageTemplate: 'Terima kasih {user} telah berlangganan di {platform}!',
@@ -178,12 +181,72 @@
     },
     defaultGift: {
       enabled: true,
+      showMedia: true,
       mediaUrl: '',
       title: '👑 SULTAN GIFT & DONASI!',
       messageTemplate: '{user} memberikan {amount}!',
       durationSec: 5.5,
       platforms: { tiktok: true, youtube: true, twitch: true, donation: true }
     }
+  };
+
+  let giftAlertCustomCfg = {
+    enabled: false,
+    preset: 'sultan-crown',
+    layout: 'inline',
+    showMedia: true,
+    showIcon: true,
+    showHeaderTag: false,
+    showMessage: true,
+    bgEnabled: true,
+    bgColor: '#0c101a',
+    bgOpacity: 65,
+    glassBlur: true,
+    borderEnabled: true,
+    borderColor: '#fbbf24',
+    borderOpacity: 40,
+    borderWidth: 1,
+    borderRadius: 18,
+    glowEnabled: false,
+    fontFamily: 'jakarta',
+    nameSize: 16,
+    detailSize: 13,
+    fontWeight: 700,
+    textShadow: 'outline',
+    nameColor: '#ffffff',
+    accentColor: '#fde047',
+    textColor: '#f8fafc',
+    durationSec: 5
+  };
+
+  let followAlertCustomCfg = {
+    enabled: false,
+    preset: 'achievement-pill',
+    layout: 'inline',
+    showMedia: true,
+    showIcon: true,
+    showHeaderTag: false,
+    showMessage: true,
+    showStamp: false,
+    bgEnabled: true,
+    bgColor: '#0c101a',
+    bgOpacity: 60,
+    glassBlur: true,
+    borderEnabled: true,
+    borderColor: '#38bdf8',
+    borderOpacity: 35,
+    borderWidth: 1,
+    borderRadius: 999,
+    glowEnabled: false,
+    fontFamily: 'jakarta',
+    nameSize: 15,
+    detailSize: 12,
+    fontWeight: 700,
+    textShadow: 'outline',
+    nameColor: '#ffffff',
+    accentColor: '#38bdf8',
+    textColor: '#e2e8f0',
+    durationSec: 4.5
   };
 
   let serverActivePlatforms = { tiktok: true, youtube: true, twitch: true };
@@ -368,6 +431,86 @@
     if (chatCfg.plainEvents === true) chatHudStack.classList.add('plain-events-mode');
   }
 
+  function resolveCustomFontName(key) {
+    if (key === 'inter') return "'Inter', system-ui, sans-serif";
+    if (key === 'montserrat') return "'Montserrat', system-ui, sans-serif";
+    if (key === 'mono') return "'JetBrains Mono', monospace";
+    if (key === 'arcade') return "'Press Start 2P', monospace";
+    return "'Plus Jakarta Sans', system-ui, sans-serif";
+  }
+
+  function resolveCustomTextShadowCss(mode) {
+    if (mode === 'none') return 'none';
+    if (mode === 'soft') return '0 2px 5px rgba(0, 0, 0, 0.88)';
+    if (mode === 'strong') return '0 2px 8px rgba(0, 0, 0, 0.98), 0 0 14px rgba(0, 0, 0, 0.9)';
+    return '-1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 2px 6px rgba(0, 0, 0, 0.95)';
+  }
+
+  function applyAlertCardCustomStyle(cardEl, cfg, isFollowCard = false) {
+    if (!cardEl || !cfg) return;
+    cardEl.classList.remove(
+      'vex-custom-alert-active',
+      'vex-alert-layout-inline',
+      'vex-alert-layout-horizontal',
+      'vex-alert-layout-stacked',
+      'vex-hide-icon',
+      'vex-hide-tag',
+      'vex-hide-msg',
+      'vex-hide-stamp'
+    );
+
+    if (!cfg.enabled) {
+      cardEl.style.removeProperty('--alert-custom-bg');
+      cardEl.style.removeProperty('--alert-custom-border');
+      cardEl.style.removeProperty('--alert-custom-radius');
+      cardEl.style.removeProperty('--alert-custom-shadow');
+      cardEl.style.removeProperty('--alert-custom-blur');
+      cardEl.style.removeProperty('--alert-custom-font');
+      cardEl.style.removeProperty('--alert-custom-name-size');
+      cardEl.style.removeProperty('--alert-custom-detail-size');
+      cardEl.style.removeProperty('--alert-custom-weight');
+      cardEl.style.removeProperty('--alert-custom-text-shadow');
+      cardEl.style.removeProperty('--alert-custom-name-color');
+      cardEl.style.removeProperty('--alert-custom-accent-color');
+      cardEl.style.removeProperty('--alert-custom-text-color');
+      return;
+    }
+
+    cardEl.classList.add('vex-custom-alert-active');
+    const layoutMode = cfg.layout || 'inline';
+    cardEl.classList.add(`vex-alert-layout-${layoutMode}`);
+    if (cfg.showIcon === false) cardEl.classList.add('vex-hide-icon');
+    if (cfg.showHeaderTag === false) cardEl.classList.add('vex-hide-tag');
+    if (cfg.showMessage === false) cardEl.classList.add('vex-hide-msg');
+    if (isFollowCard && cfg.showStamp === false) cardEl.classList.add('vex-hide-stamp');
+
+    const bgCss = cfg.bgEnabled ? hexToRgba(cfg.bgColor || '#0c101a', cfg.bgOpacity ?? 65) : 'transparent';
+    const borderCss = cfg.bgEnabled && cfg.borderEnabled
+      ? `${Math.max(1, Number(cfg.borderWidth) || 1)}px solid ${hexToRgba(cfg.borderColor || '#ffffff', cfg.borderOpacity ?? 35)}`
+      : cfg.borderEnabled
+        ? `${Math.max(1, Number(cfg.borderWidth) || 1)}px solid ${hexToRgba(cfg.borderColor || '#ffffff', cfg.borderOpacity ?? 35)}`
+        : 'none';
+    const boxShadowCss = !cfg.bgEnabled
+      ? 'none'
+      : cfg.glowEnabled
+        ? `0 16px 40px rgba(0,0,0,0.7), 0 0 28px ${hexToRgba(cfg.borderColor || cfg.accentColor || '#fbbf24', 45)}`
+        : '0 10px 28px rgba(0,0,0,0.45)';
+
+    cardEl.style.setProperty('--alert-custom-bg', bgCss);
+    cardEl.style.setProperty('--alert-custom-border', borderCss);
+    cardEl.style.setProperty('--alert-custom-radius', `${Number(cfg.borderRadius) ?? 18}px`);
+    cardEl.style.setProperty('--alert-custom-shadow', boxShadowCss);
+    cardEl.style.setProperty('--alert-custom-blur', cfg.bgEnabled && cfg.glassBlur && !ecoModeActive ? 'blur(16px)' : 'none');
+    cardEl.style.setProperty('--alert-custom-font', resolveCustomFontName(cfg.fontFamily));
+    cardEl.style.setProperty('--alert-custom-name-size', `${Number(cfg.nameSize) || 16}px`);
+    cardEl.style.setProperty('--alert-custom-detail-size', `${Number(cfg.detailSize) || 13}px`);
+    cardEl.style.setProperty('--alert-custom-weight', String(cfg.fontWeight || 700));
+    cardEl.style.setProperty('--alert-custom-text-shadow', resolveCustomTextShadowCss(cfg.textShadow || 'outline'));
+    cardEl.style.setProperty('--alert-custom-name-color', cfg.nameColor || '#ffffff');
+    cardEl.style.setProperty('--alert-custom-accent-color', cfg.accentColor || '#fde047');
+    cardEl.style.setProperty('--alert-custom-text-color', cfg.textColor || '#f8fafc');
+  }
+
   function applyVisualCustomization(theme, anim, scale) {
     VALID_THEMES.forEach((t) => document.body.classList.remove(`theme-${t}`));
     VALID_ANIMS.forEach((a) => document.body.classList.remove(`anim-${a}`));
@@ -536,7 +679,34 @@
     } catch (_) {}
   }
 
-  function playObsConfiguredSound(eventCategory, overrideSound, eventPlat = null) {
+  function isCustomSoundUrl(val) {
+    if (!val || typeof val !== 'string') return false;
+    return val.startsWith('/') || val.startsWith('http://') || val.startsWith('https://') || /\.(mp3|wav|ogg|m4a|webm)$/i.test(val);
+  }
+
+  function isWidgetAllowedToPlaySoundCategory(eventCategory) {
+    if (activeWidget === 'all') return true;
+    if (eventCategory === 'gift') return activeWidget === 'gifts' || activeWidget === 'alerts';
+    if (eventCategory === 'follow' || eventCategory === 'subscribe') return activeWidget === 'follow';
+    if (eventCategory === 'chat' || eventCategory === 'join' || eventCategory === 'share') return activeWidget === 'chat';
+    return false;
+  }
+
+  function playResolvedSoundNow(chosenUrlOrPreset, fallbackPreset, vol) {
+    if (isCustomSoundUrl(chosenUrlOrPreset)) {
+      try {
+        const audio = new Audio(chosenUrlOrPreset);
+        audio.volume = Math.max(0, Math.min(1, vol / 100));
+        audio.play().catch(() => playSynthPreset(fallbackPreset || 'soft_pop', vol));
+        return;
+      } catch (_) {}
+    }
+    playSynthPreset(chosenUrlOrPreset || fallbackPreset || 'soft_pop', vol);
+  }
+
+  function playObsConfiguredSound(eventCategory, overrideSound, eventPlat = null, eventId = null) {
+    if (!isWidgetAllowedToPlaySoundCategory(eventCategory)) return;
+
     const slot = currentSoundAlerts?.events?.[eventCategory];
     if (!slot || slot.enabled === false) return;
 
@@ -558,15 +728,21 @@
     soundCooldownMap.set(eventCategory, now);
 
     const vol = Number(slot.volume) ?? 80;
-    if (slot.customUrl) {
-      try {
-        const audio = new Audio(slot.customUrl);
-        audio.volume = Math.max(0, Math.min(1, vol / 100));
-        audio.play().catch(() => playSynthPreset(overrideSound || slot.preset, vol));
-        return;
-      } catch (_) {}
+    const chosenSound = isCustomSoundUrl(overrideSound)
+      ? overrideSound
+      : (slot.customUrl || overrideSound || slot.preset);
+
+    // Kunci atomik via server agar jika ada beberapa Browser Source OBS di scene berbeda, suara TIDAK PERNAH dobel!
+    if (eventId && socket.connected) {
+      socket.emit('claim_event_audio', { key: `obs:${eventCategory}:${eventId}` }, (granted) => {
+        if (granted !== false) {
+          playResolvedSoundNow(chosenSound, slot.preset, vol);
+        }
+      });
+      return;
     }
-    playSynthPreset(overrideSound || slot.preset, vol);
+
+    playResolvedSoundNow(chosenSound, slot.preset, vol);
   }
 
   // Helper Media (.gif / .webm / .mp4)
@@ -597,6 +773,10 @@
   }
 
   // Socket Events
+  socket.on('connect', () => {
+    socket.emit('register_client', { role: 'overlay', widget: activeWidget });
+  });
+
   socket.on('stats_update', (stats) => {
     if (!stats) return;
     if (hudTkViewers) hudTkViewers.textContent = (Number(stats.tiktokViewers) || 0).toLocaleString();
@@ -643,6 +823,16 @@
       };
     }
 
+    if (config.giftAlertCustom) {
+      giftAlertCustomCfg = { ...giftAlertCustomCfg, ...config.giftAlertCustom };
+      applyAlertCardCustomStyle(alertCard, giftAlertCustomCfg, false);
+    }
+
+    if (config.followAlertCustom) {
+      followAlertCustomCfg = { ...followAlertCustomCfg, ...config.followAlertCustom };
+      applyAlertCardCustomStyle(followSubCard, followAlertCustomCfg, true);
+    }
+
     if (config.chatCustomizer) {
       applyChatCustomizerVariables(config.chatCustomizer);
     }
@@ -652,28 +842,38 @@
       if (c.platforms) {
         serverChatPlatforms = { ...serverChatPlatforms, ...c.platforms };
       }
-      applyChatCustomizerVariables({
-        preset: c.enabled ? (c.preset === 'clean-stream' ? 'polos-transparan' : c.preset === 'clean-mono' ? 'polos-putih' : c.preset === 'clean-pill' ? 'soft-pill' : 'custom') : 'default',
-        layout: c.layout || 'inline',
-        bgColor: c.bgColor || '#0b0e16',
-        bgOpacity: c.bgEnabled ? (c.bgOpacity ?? 55) : 0,
-        borderOpacity: c.borderEnabled ? (c.borderOpacity ?? 20) : 0,
-        borderRadius: c.borderRadius ?? 12,
-        fontFamily: c.fontFamily === 'inter' ? 'Inter' : c.fontFamily === 'montserrat' ? 'Montserrat' : c.fontFamily === 'mono' ? 'JetBrains Mono' : 'Plus Jakarta Sans',
-        fontSize: c.fontSize || 15,
-        fontWeight: c.fontWeight || 700,
-        textShadowMode: c.textShadow === 'outline' ? 'pro-stroke' : (c.textShadow || 'pro-stroke'),
-        nameColorMode: c.usernameColorMode === 'random' ? 'unique' : (c.usernameColorMode || 'unique'),
-        customNameColor: c.usernameColor || '#ffffff',
-        showAvatar: Boolean(c.showAvatar),
-        showBadges: c.showBadge !== false,
-        plainEvents: c.eventStyleMode !== 'colorful',
-        showGiftsInChat: c.showGiftsInChat !== false,
-        showFollowShareInChat: Boolean(c.showFollowShareInChat),
-        showJoinInChat: Boolean(c.showJoinInChat),
-        maxLines: c.maxMessages || 12,
-        autoHideSec: c.fadeOutSec ?? 0
-      });
+      if (c.enabled) {
+        applyChatCustomizerVariables({
+          preset: c.preset === 'clean-stream' ? 'polos-transparan' : c.preset === 'clean-mono' ? 'polos-putih' : c.preset === 'clean-pill' ? 'soft-pill' : 'custom',
+          layout: c.layout || 'inline',
+          bgColor: c.bgColor || '#0b0e16',
+          bgOpacity: c.bgEnabled ? (c.bgOpacity ?? 55) : 0,
+          borderOpacity: c.borderEnabled ? (c.borderOpacity ?? 20) : 0,
+          borderRadius: c.borderRadius ?? 12,
+          fontFamily: c.fontFamily === 'inter' ? 'Inter' : c.fontFamily === 'montserrat' ? 'Montserrat' : c.fontFamily === 'mono' ? 'JetBrains Mono' : 'Plus Jakarta Sans',
+          fontSize: c.fontSize || 15,
+          fontWeight: c.fontWeight || 700,
+          textShadowMode: c.textShadow === 'outline' ? 'pro-stroke' : (c.textShadow || 'pro-stroke'),
+          nameColorMode: c.usernameColorMode === 'random' ? 'unique' : (c.usernameColorMode || 'unique'),
+          customNameColor: c.usernameColor || '#ffffff',
+          showAvatar: Boolean(c.showAvatar),
+          showBadges: c.showBadge !== false,
+          plainEvents: c.eventStyleMode !== 'colorful',
+          showGiftsInChat: c.showGiftsInChat !== false,
+          showFollowShareInChat: c.showFollowShareInChat !== false,
+          showJoinInChat: Boolean(c.showJoinInChat),
+          maxLines: c.maxMessages || 12,
+          autoHideSec: c.fadeOutSec ?? 0
+        });
+      } else {
+        applyChatCustomizerVariables({
+          preset: 'default',
+          plainEvents: false,
+          showGiftsInChat: c.showGiftsInChat !== false,
+          showFollowShareInChat: c.showFollowShareInChat !== false,
+          showJoinInChat: Boolean(c.showJoinInChat)
+        });
+      }
     }
 
     if (config.widgetConfigs) {
@@ -697,17 +897,34 @@
 
     const targetWidget = event.custom?.targetWidget;
     const myWidgetId = WIDGET_ID_MAP[activeWidget];
+    const allowChatEchoForAlertTest =
+      (targetWidget === 'gift_alert' || targetWidget === 'follow_alert') &&
+      (myWidgetId === 'chat_box' || activeWidget === 'all');
 
-    if (targetWidget && activeWidget !== 'all' && myWidgetId !== targetWidget) {
+    if (targetWidget && activeWidget !== 'all' && myWidgetId !== targetWidget && !allowChatEchoForAlertTest) {
       return;
     }
 
-    if (event.custom && (event.custom.theme || event.custom.anim || event.custom.scale)) {
+    if (
+      event.custom &&
+      (event.custom.theme || event.custom.anim || event.custom.scale) &&
+      (!targetWidget || myWidgetId === targetWidget)
+    ) {
       applyVisualCustomization(
         event.custom.theme || activeTheme,
         event.custom.anim || activeAnim,
         event.custom.scale || activeScale
       );
+    }
+
+    if (event.custom?.giftAlertCustom) {
+      giftAlertCustomCfg = { ...giftAlertCustomCfg, ...event.custom.giftAlertCustom };
+      applyAlertCardCustomStyle(alertCard, giftAlertCustomCfg, false);
+    }
+
+    if (event.custom?.followAlertCustom) {
+      followAlertCustomCfg = { ...followAlertCustomCfg, ...event.custom.followAlertCustom };
+      applyAlertCardCustomStyle(followSubCard, followAlertCustomCfg, true);
     }
 
     if (event.custom?.topLimit) {
@@ -745,15 +962,25 @@
       });
     }
 
-    // Mode Test Terisolasi
+    // Mode Test Widget (Tetap tampilkan juga di Chat Overlay saat Test Gift / Follow Alert!)
     if (targetWidget) {
       if (targetWidget === 'chat_box' || targetWidget === 'dock_chat') {
         enqueueHudChat(event);
-        playObsConfiguredSound('chat');
+        playObsConfiguredSound('chat', null, event.platform, event.id);
       } else if (targetWidget === 'gift_alert') {
-        enqueueUnifiedAlert({ kind: 'standard_gift', event });
+        if (myWidgetId === 'chat_box' || activeWidget === 'all') {
+          enqueueHudChat(event);
+        }
+        if (myWidgetId === 'gift_alert' || activeWidget === 'all') {
+          enqueueUnifiedAlert({ kind: 'standard_gift', event });
+        }
       } else if (targetWidget === 'follow_alert') {
-        enqueueUnifiedAlert({ kind: 'follow_sub', event });
+        if (myWidgetId === 'chat_box' || activeWidget === 'all') {
+          enqueueHudChat(event);
+        }
+        if (myWidgetId === 'follow_alert' || activeWidget === 'all') {
+          enqueueUnifiedAlert({ kind: 'follow_sub', event });
+        }
       } else if (targetWidget === 'like_float') {
         spawnFloatingLikes(event.content?.likeCount || 15);
       }
@@ -764,18 +991,18 @@
       if (isEventAllowedForWidget(event, 'chat_box')) {
         enqueueHudChat(event);
       }
-      playObsConfiguredSound('chat', null, event.platform);
+      playObsConfiguredSound('chat', null, event.platform, event.id);
     } else if (event.type === 'member') {
       if (isEventAllowedForWidget(event, 'chat_box')) {
         enqueueHudChat(event);
       }
-      playObsConfiguredSound('join', null, event.platform);
+      playObsConfiguredSound('join', null, event.platform, event.id);
     } else if (event.type === 'share') {
       // Bantu Share: Hijau Zamrud di Chatbox (tanpa pop-up tengah layar!)
       if (isEventAllowedForWidget(event, 'chat_box')) {
         enqueueHudChat(event);
       }
-      playObsConfiguredSound('share', null, event.platform);
+      playObsConfiguredSound('share', null, event.platform, event.id);
     } else if (event.type === 'follow' || event.type === 'subscribe' || event.type === 'membership') {
       if (!isFollowSubEventAllowed(event)) return;
       if (isEventAllowedForWidget(event, 'chat_box')) {
@@ -1010,7 +1237,9 @@
     }
     isHudChatProcessing = true;
     const nextEvent = hudChatQueue.shift();
-    const isPopupMode = document.body.classList.contains('theme-popup-card');
+    const isPopupMode =
+      document.body.classList.contains('theme-popup-card') &&
+      (!chatCfg.preset || chatCfg.preset === 'default');
 
     if (isPopupMode) {
       const displayDuration = hudChatQueue.length > 0 ? 2200 : 3800;
@@ -1183,6 +1412,13 @@
       }
 
       const activeSlotCfg = isSub ? (serverAlertMedia?.subscribe || serverAlertMedia?.follow || {}) : (serverAlertMedia?.follow || {});
+      if (activeSlotCfg.enabled === false) {
+        playObsConfiguredSound(isSub ? 'subscribe' : 'follow', null, event.platform, event.id);
+        isAlertPlaying = false;
+        processUnifiedAlertQueue();
+        return;
+      }
+
       const userName = event.user?.nickname || event.user?.username || 'Penonton Baru';
       const platTitle = plat === 'youtube' ? 'YouTube' : plat === 'twitch' ? 'Twitch' : 'TikTok';
       if (subPlatEmblem) {
@@ -1198,14 +1434,24 @@
       }
       if (subAlertStamp) subAlertStamp.textContent = isSub && plat === 'tiktok' ? '⭐ SUPER FAN' : stampTxt;
 
-      const followMediaToShow = activeSlotCfg.enabled === false ? '' : (activeSlotCfg.mediaUrl || currentSoundAlerts.followerMediaUrl);
+      applyAlertCardCustomStyle(followSubCard, followAlertCustomCfg, true);
+
+      const allowFollowMedia =
+        activeSlotCfg.showMedia !== false &&
+        (!followAlertCustomCfg.enabled || followAlertCustomCfg.showMedia !== false);
+      const followMediaToShow = allowFollowMedia
+        ? (activeSlotCfg.mediaUrl || currentSoundAlerts.followerMediaUrl)
+        : '';
       showMediaBox(subMediaBox, subMediaImg, subMediaVideo, followMediaToShow);
-      playObsConfiguredSound(isSub ? 'subscribe' : 'follow', null, event.platform);
+      playObsConfiguredSound(isSub ? 'subscribe' : 'follow', null, event.platform, event.id);
 
       if (followSubContainer) followSubContainer.classList.add('show');
       retriggerEntranceAnim(followSubCard);
 
-      const durMs = Math.max(2000, (Number(activeSlotCfg.durationSec) || 4.5) * 1000);
+      const durSec = followAlertCustomCfg.enabled && followAlertCustomCfg.durationSec
+        ? Number(followAlertCustomCfg.durationSec)
+        : (Number(activeSlotCfg.durationSec) || 4.5);
+      const durMs = Math.max(1500, durSec * 1000);
       setTimeout(() => {
         if (followSubContainer) followSubContainer.classList.remove('show');
         showMediaBox(subMediaBox, subMediaImg, subMediaVideo, '');
@@ -1222,6 +1468,7 @@
       const isSC = event?.type === 'superchat' || event?.type === 'donation';
 
       if (alertCard) alertCard.className = `alert-card gift-showcase-card ${isSC ? 'superchat-alert' : 'gift-alert'}`;
+      applyAlertCardCustomStyle(alertCard, giftAlertCustomCfg, false);
       if (alertBadgeTop) alertBadgeTop.textContent = isSC ? '💰 VIP DONATION ALERT' : '👑 SPECIAL GIFT RULE';
       if (alertIcon) alertIcon.textContent = isSC ? '💰' : '🌟';
       if (alertTitle) alertTitle.textContent = (rule.name || 'GIFT RULE').toUpperCase();
@@ -1229,20 +1476,26 @@
 
       let template = rule.alertText || '';
       template = template
-        .replace('{user}', event?.user?.nickname || 'Supporter')
-        .replace('{count}', event?.content?.gift?.count || 1)
-        .replace('{gift}', event?.content?.gift?.name || 'Hadiah')
-        .replace('{amount}', event?.content?.superchat?.amount || 'Donasi');
+        .replace(/\{user\}/gi, event?.user?.nickname || 'Supporter')
+        .replace(/\{count\}/gi, event?.content?.gift?.count || 1)
+        .replace(/\{gift\}/gi, event?.content?.gift?.name || 'Hadiah')
+        .replace(/\{amount\}/gi, event?.content?.superchat?.amount || 'Donasi');
 
       if (alertAmount) alertAmount.textContent = template;
 
-      showMediaBox(reactionVideoBox, reactionImg, reactionVideo, rule.mediaUrl || currentSoundAlerts.defaultGiftMediaUrl);
-      playObsConfiguredSound('gift', rule.soundEffect);
+      const allowRuleMedia =
+        rule.showMedia !== false &&
+        (!giftAlertCustomCfg.enabled || giftAlertCustomCfg.showMedia !== false);
+      const ruleMediaToShow = allowRuleMedia
+        ? (rule.mediaUrl || currentSoundAlerts.defaultGiftMediaUrl)
+        : '';
+      showMediaBox(reactionVideoBox, reactionImg, reactionVideo, ruleMediaToShow);
+      playObsConfiguredSound('gift', rule.soundEffect, event?.platform, event?.id);
 
       if (alertContainer) alertContainer.classList.add('show');
       retriggerEntranceAnim(alertCard);
 
-      const durationMs = (rule.duration || 5) * 1000;
+      const durationMs = Math.max(1500, (rule.duration || 5) * 1000);
       setTimeout(() => {
         if (alertContainer) alertContainer.classList.remove('show');
         showMediaBox(reactionVideoBox, reactionImg, reactionVideo, '');
@@ -1256,12 +1509,21 @@
 
     // Standard Gift / SuperChat / Donasi Indonesia
     const { event } = item;
+    const giftCfg = serverAlertMedia?.defaultGift || {};
+    if (giftCfg.enabled === false) {
+      playObsConfiguredSound('gift', null, event.platform, event.id);
+      isAlertPlaying = false;
+      processUnifiedAlertQueue();
+      return;
+    }
+
     const isGift = event.type === 'gift';
     const isDonation = event.type === 'donation';
     const plat = (event.platform || 'tiktok').toLowerCase();
     const donasiLabel = DONATION_PLATFORMS[plat];
 
     if (alertCard) alertCard.className = 'alert-card gift-showcase-card';
+    applyAlertCardCustomStyle(alertCard, giftAlertCustomCfg, false);
     if (alertBadgeTop) {
       alertBadgeTop.textContent = donasiLabel
         ? `🪙 DONASI ${donasiLabel}`
@@ -1273,13 +1535,13 @@
     }
     if (alertIcon) alertIcon.textContent = isDonation ? (event.content?.gift?.icon || '🪙') : plat === 'twitch' ? '💎' : isGift ? '🎁' : '💰';
     if (alertTitle) {
-      alertTitle.textContent = donasiLabel
+      alertTitle.textContent = giftCfg.title || (donasiLabel
         ? `SAWERAN ${donasiLabel} MASUK!`
         : plat === 'twitch'
           ? 'TWITCH CHEER ALERT!'
           : isGift
             ? 'NEW SULTAN GIFT!'
-            : 'YOUTUBE SUPER CHAT!';
+            : 'YOUTUBE SUPER CHAT!');
     }
     if (alertUser) alertUser.textContent = event.user?.nickname || 'Supporter';
 
@@ -1293,15 +1555,22 @@
       }
     }
 
-    const giftCfg = serverAlertMedia?.defaultGift || {};
-    const giftMediaToShow = giftCfg.enabled === false ? '' : (giftCfg.mediaUrl || currentSoundAlerts.defaultGiftMediaUrl);
+    const allowGiftMedia =
+      giftCfg.showMedia !== false &&
+      (!giftAlertCustomCfg.enabled || giftAlertCustomCfg.showMedia !== false);
+    const giftMediaToShow = allowGiftMedia
+      ? (giftCfg.mediaUrl || currentSoundAlerts.defaultGiftMediaUrl)
+      : '';
     showMediaBox(reactionVideoBox, reactionImg, reactionVideo, giftMediaToShow);
-    playObsConfiguredSound('gift');
+    playObsConfiguredSound('gift', null, event.platform, event.id);
 
     if (alertContainer) alertContainer.classList.add('show');
     retriggerEntranceAnim(alertCard);
 
-    const giftDurMs = Math.max(2000, (Number(giftCfg.durationSec) || 5.0) * 1000);
+    const giftDurSec = giftAlertCustomCfg.enabled && giftAlertCustomCfg.durationSec
+      ? Number(giftAlertCustomCfg.durationSec)
+      : (Number(giftCfg.durationSec) || 5.0);
+    const giftDurMs = Math.max(1500, giftDurSec * 1000);
     setTimeout(() => {
       if (alertContainer) alertContainer.classList.remove('show');
       showMediaBox(reactionVideoBox, reactionImg, reactionVideo, '');

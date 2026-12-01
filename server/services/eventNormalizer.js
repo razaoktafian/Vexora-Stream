@@ -349,9 +349,11 @@ function normalizeTwitchEvent(type, rawData) {
   if (!rawData) return null;
   const timestamp = Date.now();
   const tags = rawData.tags || {};
-  const username = rawData.username || tags.login || 'twitch_viewer';
-  const nickname = tags['display-name'] || username;
+  const username = String(rawData.username || tags.login || 'twitch_viewer').trim();
+  const rawDisplayName = typeof tags['display-name'] === 'string' ? tags['display-name'].trim() : '';
+  const nickname = rawDisplayName || username;
   const twitchAvatar = `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(nickname)}&backgroundColor=9146ff`;
+  const msgUid = typeof tags.id === 'string' && tags.id.length > 0 ? `tw_${tags.id}` : null;
 
   const badges = [];
   const badgeStr = String(tags.badges || '');
@@ -362,9 +364,12 @@ function normalizeTwitchEvent(type, rawData) {
 
   if (type === 'chat') {
     const bits = Number(tags.bits) || 0;
+    const cleanText = String(rawData.text || '').trim() || (tags.emotes ? '✨ [Emote]' : '');
+    if (!cleanText && bits <= 0) return null;
+
     if (bits > 0) {
       return {
-        id: tags.id || generateEventId('twitch', 'gift'),
+        id: msgUid || generateEventId('twitch', 'gift'),
         platform: 'twitch',
         type: 'gift',
         user: {
@@ -375,7 +380,7 @@ function normalizeTwitchEvent(type, rawData) {
           badges: [...badges, 'gifter']
         },
         content: {
-          text: rawData.text || `Cheer ${bits} Bits!`,
+          text: cleanText || `Cheer ${bits} Bits!`,
           gift: {
             name: 'Twitch Bits',
             count: bits,
@@ -388,7 +393,7 @@ function normalizeTwitchEvent(type, rawData) {
     }
 
     return {
-      id: tags.id || generateEventId('twitch', 'chat'),
+      id: msgUid || generateEventId('twitch', 'chat'),
       platform: 'twitch',
       type: 'chat',
       user: {
@@ -399,7 +404,7 @@ function normalizeTwitchEvent(type, rawData) {
         badges
       },
       content: {
-        text: rawData.text || ''
+        text: cleanText
       },
       timestamp
     };
@@ -407,12 +412,13 @@ function normalizeTwitchEvent(type, rawData) {
 
   if (type === 'usernotice') {
     const msgId = String(tags['msg-id'] || '');
-    const sysMsg = tags['system-msg'] || '';
+    const sysMsg = String(tags['system-msg'] || '').trim();
+    const userText = String(rawData.text || '').trim();
 
     if (msgId === 'raid') {
       const raidCount = Number(tags['msg-param-viewerCount']) || 1;
       return {
-        id: tags.id || generateEventId('twitch', 'share'),
+        id: msgUid || generateEventId('twitch', 'share'),
         platform: 'twitch',
         type: 'share',
         user: {
@@ -429,9 +435,22 @@ function normalizeTwitchEvent(type, rawData) {
       };
     }
 
-    if (['sub', 'resub', 'subgift', 'anonsubgift', 'submysterygift', 'primepaidupgrade', 'giftpaidupgrade'].includes(msgId)) {
+    if (
+      [
+        'sub',
+        'resub',
+        'subgift',
+        'anonsubgift',
+        'submysterygift',
+        'primepaidupgrade',
+        'giftpaidupgrade',
+        'standardpayforward',
+        'communitypayforward',
+        'extendsub'
+      ].includes(msgId)
+    ) {
       return {
-        id: tags.id || generateEventId('twitch', 'subscribe'),
+        id: msgUid || generateEventId('twitch', 'subscribe'),
         platform: 'twitch',
         type: 'subscribe',
         subSource: 'twitch_sub',
@@ -443,7 +462,29 @@ function normalizeTwitchEvent(type, rawData) {
           badges: [...badges, 'subscriber']
         },
         content: {
-          text: rawData.text ? `${sysMsg} — "${rawData.text}"` : (sysMsg || `💜 ${nickname} baru saja Subscribe di Twitch!`)
+          text: userText ? `${sysMsg} — "${userText}"` : (sysMsg || `💜 ${nickname} baru saja Subscribe di Twitch!`)
+        },
+        timestamp
+      };
+    }
+
+    // Watch Streak (viewermilestone), Announcement (/announce), First-Time Ritual, Bits Milestone, dll -> Tampilkan di Chat!
+    if (userText || sysMsg) {
+      return {
+        id: msgUid || generateEventId('twitch', 'chat'),
+        platform: 'twitch',
+        type: 'chat',
+        user: {
+          id: tags['user-id'] || username,
+          username,
+          nickname,
+          avatar: twitchAvatar,
+          badges
+        },
+        content: {
+          text: userText && sysMsg && msgId === 'viewermilestone'
+            ? `🔥 ${userText}`
+            : userText || sysMsg
         },
         timestamp
       };

@@ -36,7 +36,7 @@ export const DEFAULT_CHAT_CUSTOM = {
   showBadge: true,
   eventStyleMode: 'minimal',
   showGiftsInChat: true,
-  showFollowShareInChat: false,
+  showFollowShareInChat: true,
   showJoinInChat: false,
   itemGap: 5,
   maxMessages: 12,

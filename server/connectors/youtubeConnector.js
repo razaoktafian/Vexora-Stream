@@ -20,10 +20,15 @@ function runsToText(runs) {
     .map((r) => {
       if (typeof r.text === 'string') return r.text;
       if (r.emoji) {
+        const label =
+          r.emoji.shortcuts?.[0] ||
+          r.emoji.searchTerms?.[0] ||
+          r.emoji.image?.accessibility?.accessibilityData?.label ||
+          '';
         if (r.emoji.isCustomEmoji) {
-          return r.emoji.shortcuts?.[0] || '';
+          return label || '✨';
         }
-        return r.emoji.emojiId || r.emoji.shortcuts?.[0] || '';
+        return r.emoji.emojiId || label || '✨';
       }
       return '';
     })
@@ -160,8 +165,15 @@ class YouTubeConnector {
       throw new Error('Token sesi YouTube Live Chat tidak ditemukan (pastikan Live Chat aktif dan publik/tidak terbatas usia).');
     }
 
-    // Index 1 biasanya adalah "Live chat (Semua pesan)", sedangkan index 0 adalah "Top chat"
-    const continuation = contMatches[1] || contMatches[0];
+    // Pilih continuation "Live chat (Semua pesan)" (selected:false pada subMenuItems) agar YouTube Top Chat tidak menyembunyikan pesan penonton tertentu!
+    const allChatMenuMatch = html.match(
+      /"subMenuItems"\s*:\s*\[[\s\S]*?\{\s*[^}]*"selected"\s*:\s*false[\s\S]*?"continuation"\s*:\s*"([^"]+)"/
+    );
+    const continuation =
+      (allChatMenuMatch && allChatMenuMatch[1]) ||
+      contMatches[2] ||
+      contMatches[contMatches.length - 1] ||
+      contMatches[0];
 
     return {
       apiKey: apiKeyMatch[1],

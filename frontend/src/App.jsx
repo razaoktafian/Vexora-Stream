@@ -37,7 +37,9 @@ import {
   AudioWaveform,
   Headphones,
   Upload,
-  Cpu
+  Cpu,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import {
   BoundedIdSet,
@@ -54,6 +56,14 @@ import {
   ChatCustomLeftPanel,
   ChatCustomLiveStage
 } from './ChatOverlayCustomizer.jsx';
+import {
+  DEFAULT_GIFT_ALERT_CUSTOM,
+  DEFAULT_FOLLOW_ALERT_CUSTOM,
+  CLEAN_GIFT_ALERT_PRESETS,
+  CLEAN_FOLLOW_ALERT_PRESETS,
+  AlertCustomLeftPanel,
+  AlertCustomLiveStage
+} from './AlertOverlayCustomizer.jsx';
 import { SoundsAndMediaPanel, IndonesianDonationsPanel } from './StudioPanels.jsx';
 
 const BACKEND_URL =
@@ -237,6 +247,9 @@ function getThemesForWidget(widgetId) {
 
 const ALL_THEMES_FLAT = [
   ...CLEAN_CHAT_PRESETS,
+  ...CLEAN_GIFT_ALERT_PRESETS,
+  ...CLEAN_FOLLOW_ALERT_PRESETS,
+  { id: 'custom-alert', name: 'Full Customizer Alert', subtitle: 'Gaya Kustomisasi Penuh', badge: 'Custom' },
   ...CHAT_EXCLUSIVE_THEMES,
   ...GIFT_EXCLUSIVE_THEMES,
   ...FOLLOW_SUB_EXCLUSIVE_THEMES,
@@ -550,9 +563,15 @@ export default function App() {
   const simCounterRef = useRef(0);
 
   const [ecoMode, setEcoMode] = useState(false);
+  const [floatingRuntime, setFloatingRuntime] = useState({
+    open: false,
+    locked: false,
+    preset: 'top-right'
+  });
   const [isWindowHidden, setIsWindowHidden] = useState(false);
 
   const soundAlertsRef = useRef(DEFAULT_SOUND_ALERTS);
+  const obsOverlayCountRef = useRef(0);
   const [giftRules, setGiftRules] = useState([]);
   const [showAddRuleForm, setShowAddRuleForm] = useState(false);
   const [newRule, setNewRule] = useState({
@@ -560,6 +579,7 @@ export default function App() {
     giftTrigger: 'Rose',
     minCoins: 1,
     soundEffect: 'royal_fanfare',
+    showMedia: true,
     mediaUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
     alertText: '{user} mengirim {count}x {gift}!'
   });
@@ -593,6 +613,14 @@ export default function App() {
   const [chatCustom, setChatCustom] = useState(() => ({ ...DEFAULT_CHAT_CUSTOM, enabled: false }));
   const chatCustomRef = useRef(chatCustom);
   chatCustomRef.current = chatCustom;
+
+  const [giftAlertCustom, setGiftAlertCustom] = useState(() => ({ ...DEFAULT_GIFT_ALERT_CUSTOM, enabled: false }));
+  const giftAlertCustomRef = useRef(giftAlertCustom);
+  giftAlertCustomRef.current = giftAlertCustom;
+
+  const [followAlertCustom, setFollowAlertCustom] = useState(() => ({ ...DEFAULT_FOLLOW_ALERT_CUSTOM, enabled: false }));
+  const followAlertCustomRef = useRef(followAlertCustom);
+  followAlertCustomRef.current = followAlertCustom;
 
   const activeCustomWidget = widgets.find((w) => w.id === customizingWidgetId);
 
@@ -651,13 +679,22 @@ export default function App() {
       setChatCustom((prev) => ({ ...DEFAULT_CHAT_CUSTOM, ...prev, ...cfg.chatOverlayCustom }));
     }
 
+    if (cfg.giftAlertCustom) {
+      setGiftAlertCustom((prev) => ({ ...DEFAULT_GIFT_ALERT_CUSTOM, ...prev, ...cfg.giftAlertCustom }));
+    }
+
+    if (cfg.followAlertCustom) {
+      setFollowAlertCustom((prev) => ({ ...DEFAULT_FOLLOW_ALERT_CUSTOM, ...prev, ...cfg.followAlertCustom }));
+    }
+
     if (Array.isArray(cfg.giftRules)) {
       setGiftRules(
         cfg.giftRules.map((r) => ({
           id: r.id,
           name: r.name,
           trigger: `${r.giftTrigger || '*'} (Min. ${r.minCoins || 0})`,
-          file: r.mediaUrl ? r.mediaUrl.split('/').pop() || 'reaction.gif' : 'no_media',
+          file: r.showMedia === false ? 'Hanya Teks (Tanpa GIF)' : (r.mediaUrl ? r.mediaUrl.split('/').pop() || 'reaction.gif' : 'no_media'),
+          showMedia: r.showMedia !== false,
           sfx: r.soundEffect || 'chime',
           tts: r.alertText || '',
           raw: r
@@ -769,6 +806,12 @@ export default function App() {
         if (data.stats) applyStatsFromServer(data.stats);
         if (data.pinned) applyPinFromServer(data.pinned);
         if (data.config) applyConfigFromServer(data.config);
+        if (data.floatingHudRuntime) {
+          setFloatingRuntime((prev) => ({ ...prev, ...data.floatingHudRuntime }));
+        }
+        if (typeof data.overlayClientsCount === 'number') {
+          obsOverlayCountRef.current = data.overlayClientsCount;
+        }
         if (data.leaderboard) setLeaderboard(data.leaderboard);
         if (Array.isArray(data.history)) {
           const mapped = data.history
@@ -881,7 +924,8 @@ export default function App() {
           slotConfig: slotCfg,
           sinkId: sa.audioOutputDeviceId || 'default',
           strictQueue: sa.strictQueue !== false,
-          backendUrl: BACKEND_URL
+          backendUrl: BACKEND_URL,
+          obsOverlayActive: obsOverlayCountRef.current > 0
         });
       }
 
@@ -912,6 +956,17 @@ export default function App() {
 
     socket.on('pin_update', (p) => { if (mounted) applyPinFromServer(p); });
     socket.on('config_update', (c) => { if (mounted) applyConfigFromServer(c); });
+    socket.on('overlay_clients_status', (info) => {
+      if (info && typeof info.count === 'number') {
+        obsOverlayCountRef.current = info.count;
+      }
+    });
+    socket.on('floating_hud_state', (payload) => {
+      if (!mounted || !payload) return;
+      if (payload.runtime) {
+        setFloatingRuntime((prev) => ({ ...prev, ...payload.runtime }));
+      }
+    });
     socket.on('goals_update', (goals) => {
       if (!mounted || !goals) return;
       if (goals.giftGoal) {
@@ -966,6 +1021,52 @@ export default function App() {
     } catch (_) {}
   }, [applyConfigFromServer]);
 
+  const handleFloatingHudAction = useCallback(async (action, extra = {}) => {
+    const hasTauri =
+      typeof window !== 'undefined' &&
+      window.__TAURI_INTERNALS__ &&
+      typeof window.__TAURI_INTERNALS__.invoke === 'function';
+
+    if (hasTauri && action) {
+      try {
+        await window.__TAURI_INTERNALS__.invoke('floating_hud_control', {
+          action,
+          preset: extra.preset || null,
+          locked: typeof extra.locked === 'boolean' ? extra.locked : null
+        });
+      } catch (_) {}
+    }
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/floating-hud/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          ...extra,
+          source: hasTauri ? 'native_sync' : 'studio_ui'
+        })
+      });
+      const data = await res.json();
+      if (data.ok && data.runtime) {
+        setFloatingRuntime((prev) => ({ ...prev, ...data.runtime }));
+      }
+      if (action === 'open' || (action === 'toggle' && data.runtime?.open)) {
+        triggerSimulatedAlert(
+          '💬 Chat Melayang 1-Monitor Aktif!',
+          'Geser ke sudut game Anda lalu klik 🔒 Kunci agar tembus klik mouse saat bermain.'
+        );
+      } else if (action === 'lock' || (action === 'toggle_lock' && data.runtime?.locked)) {
+        triggerSimulatedAlert(
+          '🔒 Mode Main Game (Tembus Klik: ON)',
+          'Klik mouse kini tembus ke game! Arahkan kursor ke gembok kanan atas kotak chat untuk membuka kunci.'
+        );
+      }
+    } catch (_) {
+      triggerSimulatedAlert('Gagal Kontrol Chat Melayang', 'Pastikan server lokal port 3333 berjalan.');
+    }
+  }, [triggerSimulatedAlert]);
+
   const syncWidgetsToBackend = useCallback(async (updatedWidgets, extraPatch = {}) => {
     const widgetConfigs = {};
     updatedWidgets.forEach((w) => {
@@ -997,6 +1098,12 @@ export default function App() {
     setModalTopLimit([3, 5, 10].includes(Number(widget.topLimit)) ? Number(widget.topLimit) : 5);
     if (widget.id === 'chat_box' && fullConfig?.chatOverlayCustom) {
       setChatCustom({ ...DEFAULT_CHAT_CUSTOM, ...fullConfig.chatOverlayCustom });
+    }
+    if (widget.id === 'gift_alert' && fullConfig?.giftAlertCustom) {
+      setGiftAlertCustom({ ...DEFAULT_GIFT_ALERT_CUSTOM, ...fullConfig.giftAlertCustom });
+    }
+    if (widget.id === 'follow_alert' && fullConfig?.followAlertCustom) {
+      setFollowAlertCustom({ ...DEFAULT_FOLLOW_ALERT_CUSTOM, ...fullConfig.followAlertCustom });
     }
     setModalCopied(false);
     setAutoLoopPreview(true);
@@ -1046,6 +1153,12 @@ export default function App() {
 
         if (widget.id === 'chat_box' && chatCustomRef.current?.enabled) {
           customPayload.chatCustom = chatCustomRef.current;
+        }
+        if (widget.id === 'gift_alert' && giftAlertCustomRef.current) {
+          customPayload.giftAlertCustom = giftAlertCustomRef.current;
+        }
+        if (widget.id === 'follow_alert' && followAlertCustomRef.current) {
+          customPayload.followAlertCustom = followAlertCustomRef.current;
         }
         if (['gift_rank', 'donation_rank', 'like_rank'].includes(widget.id)) {
           customPayload.topLimit = modalTopLimitRef.current || widget.topLimit || 5;
@@ -1127,7 +1240,14 @@ export default function App() {
   const handleApplyAndCopyModal = () => {
     if (!activeCustomWidget) return;
     const isLb = ['gift_rank', 'donation_rank', 'like_rank'].includes(activeCustomWidget.id);
-    const extraPatch = activeCustomWidget.id === 'chat_box' ? { chatOverlayCustom: chatCustom } : {};
+    const extraPatch =
+      activeCustomWidget.id === 'chat_box'
+        ? { chatOverlayCustom: chatCustom }
+        : activeCustomWidget.id === 'gift_alert'
+          ? { giftAlertCustom }
+          : activeCustomWidget.id === 'follow_alert'
+            ? { followAlertCustom }
+            : {};
 
     setWidgets((prev) => {
       const next = prev.map((w) =>
@@ -1446,7 +1566,8 @@ export default function App() {
           giftTrigger: newRule.giftTrigger.trim(),
           minCoins: Number(newRule.minCoins) || 1,
           soundEffect: newRule.soundEffect || 'royal_fanfare',
-          mediaUrl: newRule.mediaUrl.trim(),
+          showMedia: newRule.showMedia !== false,
+          mediaUrl: newRule.showMedia === false ? '' : newRule.mediaUrl.trim(),
           alertText: newRule.alertText.trim(),
           duration: 5
         })
@@ -1459,6 +1580,7 @@ export default function App() {
           giftTrigger: 'Rose',
           minCoins: 1,
           soundEffect: 'royal_fanfare',
+          showMedia: true,
           mediaUrl: 'https://media.giphy.com/media/26AHONQ79FdWZhAI0/giphy.gif',
           alertText: '{user} mengirim {count}x {gift}!'
         });
@@ -1705,6 +1827,18 @@ export default function App() {
     }
 
     if (activeCustomWidget.id === 'gift_alert') {
+      if (giftAlertCustom?.enabled) {
+        return (
+          <AlertCustomLiveStage
+            widgetId="gift_alert"
+            alertCustom={giftAlertCustom}
+            scale={modalScale}
+            animClass={animClass}
+            previewStep={previewStep}
+            previewTriggerKey={previewTriggerKey}
+          />
+        );
+      }
       const alertData = PREVIEW_ALERT_POOL[previewStep % PREVIEW_ALERT_POOL.length];
       return (
         <div style={{ transform: `scale(${modalScale / 100})` }} className="max-w-sm w-full px-4 relative">
@@ -1737,6 +1871,18 @@ export default function App() {
     }
 
     if (activeCustomWidget.id === 'follow_alert') {
+      if (followAlertCustom?.enabled) {
+        return (
+          <AlertCustomLiveStage
+            widgetId="follow_alert"
+            alertCustom={followAlertCustom}
+            scale={modalScale}
+            animClass={animClass}
+            previewStep={previewStep}
+            previewTriggerKey={previewTriggerKey}
+          />
+        );
+      }
       const subEvents = [
         { plat: 'TT', tag: 'TIKTOK FOLLOWER BARU', user: 'Clarissa_22', msg: 'Mulai mengikuti siaran TikTok LIVE!', stamp: '+FOLLOW', emblemBg: 'from-cyan-400 to-rose-500' },
         { plat: 'YT', tag: 'YOUTUBE SUBSCRIBER BARU', user: 'Nadia Putri YT', msg: '🔔 Baru saja Subscribe ke Channel YouTube!', stamp: '★ SUBSCRIBED', emblemBg: 'from-red-600 to-orange-500' },
@@ -2195,6 +2341,38 @@ export default function App() {
 
           <div className="flex items-center gap-2">
             <button
+              onClick={() => handleFloatingHudAction('toggle')}
+              title="Buka Jendela Chat Melayang di Atas Game (Khusus Streamer 1 Monitor ala TikTok Studio)"
+              className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition cursor-pointer ${
+                floatingRuntime.open
+                  ? 'bg-cyan-950/70 border-cyan-400/70 text-cyan-200 shadow-sm shadow-cyan-500/20'
+                  : 'bg-[#131620] hover:bg-slate-800 border-slate-700/80 text-slate-200'
+              }`}
+            >
+              <Monitor className={`w-3.5 h-3.5 ${floatingRuntime.open ? 'text-cyan-300' : 'text-indigo-400'}`} />
+              <span>{floatingRuntime.open ? 'Chat 1-Monitor: ON' : 'Chat 1-Monitor'}</span>
+            </button>
+
+            {floatingRuntime.open && (
+              <button
+                onClick={() => handleFloatingHudAction('toggle_lock', { locked: !floatingRuntime.locked })}
+                title={
+                  floatingRuntime.locked
+                    ? 'Sedang Terkunci (Tembus Klik Mouse). Klik untuk Buka Kunci & Geser Posisi'
+                    : 'Klik untuk Mengunci Posisi & Mengaktifkan Tembus Klik Mouse saat Main Game'
+                }
+                className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-xl text-xs font-bold transition cursor-pointer ${
+                  floatingRuntime.locked
+                    ? 'bg-amber-950/60 border-amber-400/70 text-amber-200'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
+              >
+                {floatingRuntime.locked ? <Lock className="w-3.5 h-3.5 text-amber-300" /> : <Unlock className="w-3.5 h-3.5 text-cyan-300" />}
+                <span>{floatingRuntime.locked ? 'Terkunci' : 'Bisa Geser'}</span>
+              </button>
+            )}
+
+            <button
               onClick={handleToggleEcoMode}
               title="Matikan efek blur berat & batasi partikel di OBS agar FPS game maksimal"
               className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl text-xs font-semibold transition cursor-pointer ${
@@ -2249,6 +2427,44 @@ export default function App() {
                   >
                     <Copy className="w-3.5 h-3.5 text-indigo-400" />
                     <span>{copiedId === 'all_pack' ? 'Tersalin!' : 'Salin All-in-One Overlay'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Banner Khusus Streamer 1 Monitor (Ala TikTok LIVE Studio) */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-950/40 via-[#131620] to-indigo-950/40 border border-cyan-500/35 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0 mt-0.5">
+                    <Monitor className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-white">Chat Box Melayang 1-Monitor (Ala TikTok Studio)</h3>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                        Tembus Klik Game
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5 leading-relaxed max-w-2xl">
+                      Hanya pakai 1 monitor? Munculkan kotak chat transparan selalu di atas game (TikTok + YouTube + Twitch + Saweran) yang <strong className="text-cyan-200">100% tembus klik mouse</strong> saat dikunci.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleFloatingHudAction('toggle')}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      floatingRuntime.open
+                        ? 'bg-rose-600/90 hover:bg-rose-500 text-white'
+                        : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                    }`}
+                  >
+                    {floatingRuntime.open ? 'Sembunyikan Chat Melayang' : '🚀 Tampilkan Chat Melayang'}
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('chat')}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                  >
+                    Atur Posisi &amp; Opasitas
                   </button>
                 </div>
               </div>
@@ -2652,7 +2868,152 @@ export default function App() {
                 </form>
               </div>
 
-              <div className="w-full lg:w-80 space-y-4 shrink-0">
+              <div className="w-full lg:w-80 space-y-4 shrink-0 overflow-y-auto pr-0.5">
+                {/* PANEL KHUSUS STREAMER 1 MONITOR: JENDELA CHAT MELAYANG ALA TIKTOK STUDIO */}
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-[#131826] via-[#131620] to-cyan-950/35 border border-cyan-500/40 space-y-3 shadow-lg">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Monitor className="w-4 h-4 text-cyan-400" />
+                      <span className="text-xs font-extrabold text-white">Chat Melayang (1-Monitor)</span>
+                    </div>
+                    <span
+                      className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
+                        floatingRuntime.open
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                          : 'bg-slate-800 text-slate-400 border-slate-700'
+                      }`}
+                    >
+                      {floatingRuntime.open ? 'AKTIF' : 'OFF'}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    Baca chat &amp; saweran langsung di atas layar game seperti <strong>TikTok LIVE Studio</strong> tanpa perlu monitor kedua.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleFloatingHudAction('toggle')}
+                      className={`py-2 px-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        floatingRuntime.open
+                          ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/20'
+                      }`}
+                    >
+                      <span>{floatingRuntime.open ? '✕ Tutup Kotak' : '🚀 Buka Kotak'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!floatingRuntime.open) {
+                          handleFloatingHudAction('open');
+                          setTimeout(() => handleFloatingHudAction('lock'), 180);
+                        } else {
+                          handleFloatingHudAction('toggle_lock', { locked: !floatingRuntime.locked });
+                        }
+                      }}
+                      className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                        floatingRuntime.locked
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                          : 'bg-[#0B0D14] hover:bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {floatingRuntime.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                      <span>{floatingRuntime.locked ? 'Tembus Klik: ON' : 'Kunci Klik'}</span>
+                    </button>
+                  </div>
+
+                  {/* Posisi Cepat Sudut Layar */}
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-bold text-slate-400">Pindahkan Cepat ke Sudut Layar:</div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {[
+                        { id: 'top-left', label: '↖ Kiri Atas' },
+                        { id: 'top-right', label: '↗ Kanan Atas' },
+                        { id: 'bottom-left', label: '↙ Kiri Bwh' },
+                        { id: 'bottom-right', label: '↘ Kanan Bwh' }
+                      ].map((pos) => {
+                        const isSel = (fullConfig?.floatingHud?.positionPreset || floatingRuntime.preset) === pos.id;
+                        return (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() => handleFloatingHudAction('move_preset', { preset: pos.id })}
+                            className={`py-1 px-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                              isSel
+                                ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                                : 'bg-[#0B0D14] border-slate-800 text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Slider Transparansi & Ukuran Teks */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-800/80">
+                    <div>
+                      <div className="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                        <span>Gelap Latar</span>
+                        <span className="font-mono text-cyan-300">{fullConfig?.floatingHud?.bgOpacity ?? 55}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="92"
+                        step="2"
+                        value={fullConfig?.floatingHud?.bgOpacity ?? 55}
+                        onChange={(e) =>
+                          handleFloatingHudAction(null, {
+                            configPatch: { bgOpacity: Number(e.target.value) }
+                          })
+                        }
+                        className="w-full accent-cyan-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                        <span>Ukuran Teks</span>
+                        <span className="font-mono text-cyan-300">{fullConfig?.floatingHud?.fontSize ?? 13}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="11"
+                        max="18"
+                        step="1"
+                        value={fullConfig?.floatingHud?.fontSize ?? 13}
+                        onChange={(e) =>
+                          handleFloatingHudAction(null, {
+                            configPatch: { fontSize: Number(e.target.value) }
+                          })
+                        }
+                        className="w-full accent-cyan-400 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <PlatformTogglePills
+                    platforms={fullConfig?.floatingHud?.platforms}
+                    onChange={(nextPlats) =>
+                      handleFloatingHudAction(null, {
+                        configPatch: { platforms: nextPlats }
+                      })
+                    }
+                    includeDonation={true}
+                    compact={true}
+                    label="Tampil:"
+                  />
+
+                  <p className="text-[10px] text-slate-400 bg-black/30 rounded-lg p-2 border border-white/5 leading-relaxed">
+                    💡 <strong>Tips Main Game:</strong> Gunakan mode layar game <strong>Borderless Windowed</strong>. Saat terkunci, arahkan mouse ke gembok pojok kanan atas kotak chat untuk membuka kunci tanpa <em>Alt+Tab</em>!
+                  </p>
+                </div>
+
                 <div className="p-4 rounded-2xl bg-[#131620] border border-slate-800 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -2844,22 +3205,50 @@ export default function App() {
                         )}
                       </select>
                     </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-[11px] text-slate-400 mb-1">URL Media GIF/WebM/MP4 atau Upload dari PC</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={newRule.mediaUrl}
-                          onChange={(e) => setNewRule({ ...newRule, mediaUrl: e.target.value })}
-                          placeholder="https://media.giphy.com/... atau upload dari PC"
-                          className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
-                        />
-                        <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-xs font-semibold transition shrink-0 cursor-pointer">
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>{uploadingRuleMedia ? 'Uploading...' : 'Upload GIF/Video'}</span>
-                          <input type="file" accept=".gif,.webm,.mp4,.webp,.png" onChange={handleUploadRuleMediaFile} className="hidden" />
-                        </label>
+                    <div className="md:col-span-2 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] text-slate-400">Mode Tampilan Visual Rule</label>
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#090B10] border border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setNewRule({ ...newRule, showMedia: true })}
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                              newRule.showMedia !== false ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            🎬 Pakai GIF/Video
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNewRule({ ...newRule, showMedia: false })}
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                              newRule.showMedia === false ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            📝 Hanya Teks (Matikan GIF)
+                          </button>
+                        </div>
                       </div>
+                      {newRule.showMedia !== false ? (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={newRule.mediaUrl}
+                            onChange={(e) => setNewRule({ ...newRule, mediaUrl: e.target.value })}
+                            placeholder="https://media.giphy.com/... atau upload dari PC"
+                            className="flex-1 bg-[#0B0D14] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                          <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-xs font-semibold transition shrink-0 cursor-pointer">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{uploadingRuleMedia ? 'Uploading...' : 'Upload GIF/Video'}</span>
+                            <input type="file" accept=".gif,.webm,.mp4,.webp,.png" onChange={handleUploadRuleMediaFile} className="hidden" />
+                          </label>
+                        </div>
+                      ) : (
+                        <div className="p-2 rounded-xl bg-emerald-950/25 border border-emerald-500/30 text-[11px] text-emerald-300">
+                          ✅ GIF/Video dimatikan untuk rule ini — hanya menampilkan <strong>Teks Alert + Suara</strong> di OBS.
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div>
@@ -2893,8 +3282,14 @@ export default function App() {
                             {rule.trigger}
                           </span>
                         </div>
-                        <div className="aspect-video rounded-xl bg-[#0B0D14] border border-slate-800 flex items-center justify-center overflow-hidden">
-                          {mediaSrc ? (
+                        <div className="aspect-video rounded-xl bg-[#0B0D14] border border-slate-800 flex items-center justify-center overflow-hidden relative">
+                          {rule.showMedia === false ? (
+                            <div className="text-center p-3 space-y-1">
+                              <span className="text-xl">📝</span>
+                              <div className="text-[11px] font-bold text-emerald-300">Mode Hanya Teks (GIF Mati)</div>
+                              <div className="text-[10px] text-slate-500">Hanya teks & suara tanpa animasi GIF</div>
+                            </div>
+                          ) : mediaSrc ? (
                             isVid ? (
                               <video src={mediaSrc} autoPlay loop muted playsInline className="w-full h-full object-contain" />
                             ) : (
@@ -2906,6 +3301,26 @@ export default function App() {
                               <div className="text-[11px] font-medium text-slate-300">{rule.file}</div>
                             </div>
                           )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await fetch(`${BACKEND_URL}/api/rules/update`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: rule.id, rule: { showMedia: rule.showMedia === false } })
+                                });
+                              } catch (_) {}
+                            }}
+                            title="Klik untuk menyalakan / mematikan GIF pada aturan ini"
+                            className={`absolute bottom-2 right-2 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                              rule.showMedia === false
+                                ? 'bg-emerald-600/90 border-emerald-400 text-white'
+                                : 'bg-black/75 hover:bg-slate-800 border-slate-700 text-slate-200'
+                            }`}
+                          >
+                            {rule.showMedia === false ? '📝 Hanya Teks' : '🎬 GIF: ON'}
+                          </button>
                         </div>
                         <div className="mt-3 space-y-2">
                           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
@@ -3291,6 +3706,16 @@ export default function App() {
                       setModalTheme={setModalTheme}
                       chatCustom={chatCustom}
                       setChatCustom={setChatCustom}
+                      onTriggerPreview={() => setPreviewTriggerKey((prev) => prev + 1)}
+                    />
+                  ) : activeCustomWidget.id === 'gift_alert' || activeCustomWidget.id === 'follow_alert' ? (
+                    <AlertCustomLeftPanel
+                      widgetId={activeCustomWidget.id}
+                      classicThemes={getThemesForWidget(activeCustomWidget.id)}
+                      modalTheme={modalTheme}
+                      setModalTheme={setModalTheme}
+                      alertCustom={activeCustomWidget.id === 'follow_alert' ? followAlertCustom : giftAlertCustom}
+                      setAlertCustom={activeCustomWidget.id === 'follow_alert' ? setFollowAlertCustom : setGiftAlertCustom}
                       onTriggerPreview={() => setPreviewTriggerKey((prev) => prev + 1)}
                     />
                   ) : (

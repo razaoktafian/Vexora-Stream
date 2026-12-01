@@ -1627,3 +1627,123 @@ body.eco-gpu *::after {
 .is-plat-hidden {
   display: none !important;
 }
+
+/* ========================================================
+   13. FULL CUSTOMIZER GIFT & FOLLOW/SUBSCRIBE ALERT (MINIMALIS / POLOS / CUSTOM)
+   ======================================================== */
+.gift-showcase-card.vex-custom-alert-active,
+.sub-banner-card.vex-custom-alert-active {
+  background: var(--alert-custom-bg, rgba(12, 16, 26, 0.65)) !important;
+  border: var(--alert-custom-border, 1px solid rgba(255, 255, 255, 0.25)) !important;
+  border-radius: var(--alert-custom-radius, 18px) !important;
+  box-shadow: var(--alert-custom-shadow, none) !important;
+  backdrop-filter: var(--alert-custom-blur, none) !important;
+  -webkit-backdrop-filter: var(--alert-custom-blur, none) !important;
+  font-family: var(--alert-custom-font, 'Plus Jakarta Sans', sans-serif) !important;
+  clip-path: none !important;
+  transform: none;
+  min-width: 0 !important;
+  max-width: 680px !important;
+  width: fit-content !important;
+}
+
+.gift-showcase-card.vex-custom-alert-active .alert-user,
+.sub-banner-card.vex-custom-alert-active .sub-banner-user {
+  font-size: var(--alert-custom-name-size, 16px) !important;
+  font-weight: var(--alert-custom-weight, 700) !important;
+  color: var(--alert-custom-name-color, #ffffff) !important;
+  text-shadow: var(--alert-custom-text-shadow, none) !important;
+}
+
+.gift-showcase-card.vex-custom-alert-active h4,
+.sub-banner-card.vex-custom-alert-active .sub-banner-tag {
+  color: var(--alert-custom-accent-color, #fde047) !important;
+  text-shadow: var(--alert-custom-text-shadow, none) !important;
+  -webkit-text-fill-color: initial !important;
+  background: none !important;
+}
+
+.gift-showcase-card.vex-custom-alert-active .alert-amount,
+.sub-banner-card.vex-custom-alert-active .sub-banner-msg {
+  font-size: var(--alert-custom-detail-size, 13px) !important;
+  font-weight: var(--alert-custom-weight, 600) !important;
+  color: var(--alert-custom-text-color, #f8fafc) !important;
+  text-shadow: var(--alert-custom-text-shadow, none) !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin-top: 2px !important;
+}
+
+/* Layout: Ringkas 1 Baris (Inline) */
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-inline,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-inline {
+  flex-direction: row !important;
+  align-items: center !important;
+  padding: 8px 16px !important;
+  gap: 10px !important;
+  text-align: left !important;
+}
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-inline .alert-details,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-inline .sub-banner-body {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 6px !important;
+}
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-inline .alert-icon-wrap,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-inline .sub-plat-emblem {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 16px !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+}
+
+/* Layout: Horizontal Rapi (Ikon Kiri + Teks Kanan) */
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-horizontal,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-horizontal {
+  flex-direction: row !important;
+  align-items: center !important;
+  padding: 12px 20px !important;
+  gap: 14px !important;
+  text-align: left !important;
+}
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-horizontal .alert-icon-wrap,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-horizontal .sub-plat-emblem {
+  width: 42px !important;
+  height: 42px !important;
+  font-size: 22px !important;
+  margin: 0 !important;
+}
+
+/* Layout: Tengah Bertumpuk (Stacked) */
+.gift-showcase-card.vex-custom-alert-active.vex-alert-layout-stacked,
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-stacked {
+  flex-direction: column !important;
+  align-items: center !important;
+  padding: 16px 24px !important;
+  gap: 8px !important;
+  text-align: center !important;
+}
+.sub-banner-card.vex-custom-alert-active.vex-alert-layout-stacked .sub-banner-body {
+  text-align: center !important;
+}
+
+/* Toggle Elemen Individual */
+.vex-custom-alert-active.vex-hide-icon .alert-icon-wrap,
+.vex-custom-alert-active.vex-hide-icon .sub-plat-emblem {
+  display: none !important;
+}
+.vex-custom-alert-active.vex-hide-tag .gift-ribbon-top,
+.vex-custom-alert-active.vex-hide-tag h4,
+.vex-custom-alert-active.vex-hide-tag .sub-banner-tag {
+  display: none !important;
+}
+.vex-custom-alert-active.vex-hide-msg .alert-amount,
+.vex-custom-alert-active.vex-hide-msg .sub-banner-msg {
+  display: none !important;
+}
+.vex-custom-alert-active.vex-hide-stamp .sub-banner-stamp {
+  display: none !important;
+}

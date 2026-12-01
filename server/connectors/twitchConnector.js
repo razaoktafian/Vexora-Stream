@@ -47,7 +47,9 @@ class TwitchConnector {
     this.autoReconnect = true;
     this.reconnectTimer = null;
     this.viewerPollTimer = null;
+    this.keepaliveTimer = null;
     this.lastFollowerCount = null;
+    this.lineBuffer = '';
   }
 
   parseChannel(input) {
@@ -95,21 +97,40 @@ class TwitchConnector {
         this.ws = ws;
 
         ws.on('open', () => {
+          this.lineBuffer = '';
           const anonNick = `justinfan${Math.floor(10000 + Math.random() * 89999)}`;
           ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership');
           ws.send('PASS SCHMOOPIIE');
           ws.send(`NICK ${anonNick}`);
           ws.send(`JOIN #${channel}`);
+
+          if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+          this.keepaliveTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+              try {
+                this.ws.send('PING :vexora');
+              } catch (_) {}
+            }
+          }, 45000);
         });
 
         ws.on('message', (data) => {
-          const rawChunk = data.toString('utf8');
-          const lines = rawChunk.split('\r\n').filter(Boolean);
+          const rawChunk = this.lineBuffer + data.toString('utf8');
+          const parts = rawChunk.split(/\r?\n/);
+          this.lineBuffer = parts.pop() || '';
+          const lines = parts.filter(Boolean);
 
           for (const line of lines) {
-            if (line.startsWith('PING')) {
-              ws.send(line.replace('PING', 'PONG'));
+            if (line.startsWith('PING') || line.includes(' PING ')) {
+              const payload = line.includes(':') ? line.slice(line.indexOf(':')) : ':tmi.twitch.tv';
+              ws.send(`PONG ${payload}`);
               continue;
+            }
+
+            if (line.includes(' RECONNECT')) {
+              console.log(`[Twitch] Server meminta RECONNECT pada #${channel}, menyambung ulang...`);
+              try { ws.close(); } catch (_) {}
+              return;
             }
 
             // Konfirmasi berhasil join ke room channel (#channel)
@@ -147,6 +168,11 @@ class TwitchConnector {
           const wasConnected = this.isConnected;
           this.isConnected = false;
           this.isConnecting = false;
+          this.lineBuffer = '';
+          if (this.keepaliveTimer) {
+            clearInterval(this.keepaliveTimer);
+            this.keepaliveTimer = null;
+          }
           this.stopViewerPolling();
           queueManager.setTwitchStatus(false, this.currentChannel, 0);
 
@@ -176,14 +202,17 @@ class TwitchConnector {
   }
 
   handleIrcLine(line) {
+    if (!line) return;
     let rest = line;
     let tags = {};
 
+    // Pisahkan @tags dengan aman berdasarkan batas prefix IRC ':user!...' atau ':tmi.twitch.tv'
     if (rest.startsWith('@')) {
-      const spaceIdx = rest.indexOf(' ');
-      if (spaceIdx !== -1) {
-        tags = parseIrcTags(rest.slice(1, spaceIdx));
-        rest = rest.slice(spaceIdx + 1);
+      const prefixBoundary = rest.search(/\s:(?:[^\s!]+![^\s@]+@[^\s]+|tmi\.twitch\.tv)\s/i);
+      const splitIdx = prefixBoundary !== -1 ? prefixBoundary : rest.indexOf(' ');
+      if (splitIdx !== -1) {
+        tags = parseIrcTags(rest.slice(1, splitIdx));
+        rest = rest.slice(splitIdx + 1).trimStart();
       }
     }
 
@@ -193,18 +222,25 @@ class TwitchConnector {
       const spaceIdx = rest.indexOf(' ');
       if (spaceIdx !== -1) {
         prefix = rest.slice(1, spaceIdx);
-        rest = rest.slice(spaceIdx + 1);
+        rest = rest.slice(spaceIdx + 1).trimStart();
       }
     }
 
-    const privMatch = rest.match(/^PRIVMSG\s+#([a-z0-9_]+)\s+:(.*)$/i);
+    // Gunakan flag /s (dotAll) agar pesan dengan karakter invisible 7TV/Chatterino, emoji kompleks, atau baris baru tidak pernah gagal ter-parse
+    const privMatch = rest.match(/^PRIVMSG\s+#([^\s]+)\s+:?(.*)$/is);
     if (privMatch) {
       let text = privMatch[2] || '';
-      // Bersihkan /me ACTION wrapper jika ada
-      if (text.startsWith('\u0001ACTION ') && text.endsWith('\u0001')) {
-        text = text.slice(8, -1);
+      // Bersihkan /me ACTION wrapper jika ada (tetap tampilkan pesannya)
+      if (text.startsWith('\u0001ACTION ')) {
+        text = text.replace(/^\u0001ACTION\s+/i, '').replace(/\u0001$/, '');
       }
-      const loginName = (prefix.split('!')[0] || tags['display-name'] || 'twitch_user').toLowerCase();
+      // Bersihkan karakter bypass duplikat 7TV / Chatterino (U+E0000, U+034F, kontrol ASCII)
+      text = text
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .replace(/[\u{E0000}-\u{E007F}]/gu, '')
+        .trim();
+
+      const loginName = (prefix.split('!')[0] || tags.login || tags['display-name'] || 'twitch_user').toLowerCase();
       const ev = normalizeTwitchEvent('chat', {
         tags,
         username: loginName,
@@ -214,12 +250,15 @@ class TwitchConnector {
       return;
     }
 
-    const noticeMatch = rest.match(/^USERNOTICE\s+#([a-z0-9_]+)(?:\s+:(.*))?$/i);
+    const noticeMatch = rest.match(/^USERNOTICE\s+#([^\s]+)(?:\s+:?(.*))?$/is);
     if (noticeMatch) {
-      const text = noticeMatch[2] || '';
+      const text = String(noticeMatch[2] || '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .replace(/[\u{E0000}-\u{E007F}]/gu, '')
+        .trim();
       const ev = normalizeTwitchEvent('usernotice', {
         tags,
-        username: (tags.login || tags['display-name'] || 'twitch_user').toLowerCase(),
+        username: (tags.login || prefix.split('!')[0] || tags['display-name'] || 'twitch_user').toLowerCase(),
         text
       });
       if (ev) queueManager.addEvent(ev);
@@ -297,6 +336,11 @@ class TwitchConnector {
 
   async disconnect() {
     this.autoReconnect = false;
+    this.lineBuffer = '';
+    if (this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
     this.stopViewerPolling();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
